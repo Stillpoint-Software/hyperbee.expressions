@@ -68,6 +68,10 @@ public class ForExpression : Expression
 
     public override Expression Reduce()
     {
+        // The continue label sits after the body and before the iteration, as in C#:
+        // `continue` runs the iteration step, then the test. A loop-level continue
+        // label would jump to the top of the loop and skip the iteration.
+
         return Block(
             Variables,
             Initialization,
@@ -76,12 +80,12 @@ public class ForExpression : Expression
                     Test,
                     Block(
                         Body,
+                        Label( ContinueLabel ),
                         Iteration
                     ),
                     Break( BreakLabel )
                 ),
-                BreakLabel,
-                ContinueLabel
+                BreakLabel
             )
         );
     }
