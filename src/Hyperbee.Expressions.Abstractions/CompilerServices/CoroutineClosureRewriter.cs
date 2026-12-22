@@ -172,6 +172,13 @@ public static class CoroutineClosureRewriter
                 : node;
         }
 
+        protected override Expression VisitRuntimeVariables( RuntimeVariablesExpression node )
+        {
+            return Hoisted( node.Variables, boxes ).Length == 0
+                ? node
+                : HoistedRuntimeVariables.Replace( node, VisitParameter );
+        }
+
         protected override Expression VisitBlock( BlockExpression node )
         {
             var hoisted = Hoisted( node.Variables, boxes );
