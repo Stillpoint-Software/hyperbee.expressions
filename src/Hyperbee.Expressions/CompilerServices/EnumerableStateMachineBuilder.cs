@@ -7,6 +7,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Hyperbee.Collections;
+using Hyperbee.Expressions.CompilerServices.Transitions;
 using Hyperbee.Expressions.Internal;
 
 using static System.Linq.Expressions.Expression;
@@ -229,12 +230,19 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
                 // This should be a try fault, but fails with preferInterpretation (see: https://github.com/dotnet/runtime/issues/114081)
                 TryFinally(
                     Block(
-                        CreateBody(
+                        // Finished, and the jump table would match nothing and start over.
+                        IfThen( Equal( stateField, Constant( Transition.FinishedState ) ),
+                            Block(
+                                Assign( success, Constant( true ) ),
+                                Return( exitLabel, Constant( false ), typeof( bool ) )
+                            )
+                        ),
+                        Block( CreateBody(
                             context,
-                            Assign( stateField, Constant( -2 ) ),
+                            Assign( stateField, Constant( Transition.FinishedState ) ),
                             Assign( success, Constant( true ) ),
                             Return( exitLabel, Constant( false ), typeof( bool ) )
-                        )
+                        ) )
                     ),
                     Block(
                         IfThen( Not( success ),

@@ -13,6 +13,10 @@ internal abstract class Transition
 
     internal const int RunningState = -1;
 
+    // The state field value once a machine has run to its end.
+
+    internal const int FinishedState = -2;
+
     internal abstract StateNode FallThroughNode { get; }
 
     public virtual void AddExpressions( List<Expression> expressions, StateMachineContext context )

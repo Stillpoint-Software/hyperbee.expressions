@@ -24,11 +24,13 @@ internal class AsyncLoweringVisitor : BaseLoweringVisitor<AsyncLoweringInfo>
         ThrowIf.Null( expressions, nameof( expressions ) );
         ThrowIf.Zero( expressions.Length, nameof( expressions ) );
 
-        ExpressionMatcher = new ExpressionMatcher( expr => expr is AwaitExpression or AsyncBlockExpression );
-        VariableResolver = new VariableResolver( localVariables, scopedVariables, States );
+        var (variables, rewritten) = JumpRewriter.Rewrite( localVariables, expressions, IsLowered );
+
+        ExpressionMatcher = new ExpressionMatcher( IsLowered );
+        VariableResolver = new VariableResolver( variables, scopedVariables, States );
         _finalResultVariable = CreateFinalResultVariable( resultType, VariableResolver );
 
-        VisitExpressions( expressions );
+        VisitExpressions( rewritten );
 
         if ( Optimize )
             StateOptimizer.Optimize( States );
@@ -44,6 +46,8 @@ internal class AsyncLoweringVisitor : BaseLoweringVisitor<AsyncLoweringInfo>
         };
 
         // helpers
+
+        static bool IsLowered( Expression expr ) => expr is AwaitExpression or AsyncBlockExpression;
 
         void ThrowIfInvalid()
         {

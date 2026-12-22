@@ -376,7 +376,7 @@ public class ForEachExpressionTests
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
-    public async Task ForEachExpression_ShouldLeaveTheLoop_OnGoto_WithAwaits( CompleterType completer, CompilerType compiler )
+    public async Task ForEachExpression_ShouldDispose_OnGoto_WithAwaits( CompleterType completer, CompilerType compiler )
     {
         var source = new Source();
         var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
@@ -394,8 +394,7 @@ public class ForEachExpressionTests
         ) ).Compile( compiler )();
 
         Assert.AreEqual( 3, result );
-        // The enumerator is not disposed here. A lowered async block jumps past any finally,
-        // so this is the same for a try or a using.
+        source.AssertDisposedOnce();
     }
 
     [TestMethod]
