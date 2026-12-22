@@ -94,6 +94,7 @@ the last expression produces a value of type `T`.
 
 - `AwaitExpression` nodes must appear directly inside an `AsyncBlockExpression`. Awaiting outside an
   async block is not supported.
+- A block needs no await. Without one it runs to its end when called, and its task is complete.
 - Variables declared in the block are hoisted to state machine fields to survive suspension points.
 - Nested `AsyncBlockExpression` blocks are supported -- each generates its own state machine.
 - See [ExpressionRuntimeOptions](../configuration/runtime-options.md) for configuration options.
