@@ -1,4 +1,5 @@
-﻿using Hyperbee.Expressions.Tests.TestSupport;
+﻿using System.Collections;
+using Hyperbee.Expressions.Tests.TestSupport;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
 
@@ -17,8 +18,9 @@ public class ForEachExpressionTests
         var list = Constant( new List<int> { 1, 2, 3, 4, 5 } );
         var element = Variable( typeof( int ), "element" );
 
-        var writeLineMethod = typeof( Console ).GetMethod( "WriteLine", [typeof( int )] );
-        var body = Call( writeLineMethod!, element );
+        var seen = new List<int>();
+        var addMethod = typeof( List<int> ).GetMethod( nameof( List<int>.Add ) )!;
+        var body = Call( Constant( seen ), addMethod, element );
 
         var forEachExpr = ForEach( list, element, body );
 
@@ -28,7 +30,8 @@ public class ForEachExpressionTests
 
         compiledLambda();
 
-        // Assert: No assertion needed
+        // Assert
+        Assert.AreEqual( "1, 2, 3, 4, 5", string.Join( ", ", seen ) );
     }
 
     [TestMethod]
@@ -41,13 +44,14 @@ public class ForEachExpressionTests
         var list = Constant( new List<int> { 1, 2, 3, 4, 5 } );
         var element = Variable( typeof( int ), "element" );
 
-        var writeLineMethod = typeof( Console ).GetMethod( "WriteLine", [typeof( int )] )!;
+        var seen = new List<int>();
+        var addMethod = typeof( List<int> ).GetMethod( nameof( List<int>.Add ) )!;
 
         var forEachExpr = ForEach( list, element, ( breakLabel, continueLabel ) =>
             IfThenElse(
                 Equal( element, Constant( 3 ) ),
                 Break( breakLabel ),
-                Call( writeLineMethod, element )
+                Call( Constant( seen ), addMethod, element )
         ) );
 
         // Act
@@ -56,7 +60,8 @@ public class ForEachExpressionTests
 
         compiledLambda();
 
-        // Assert: No assertion needed
+        // Assert
+        Assert.AreEqual( "1, 2", string.Join( ", ", seen ) );
     }
 
     [TestMethod]
@@ -75,14 +80,15 @@ public class ForEachExpressionTests
         var breakCondition = Equal( element, Constant( 4 ) );
         var continueCondition = Equal( element, Constant( 2 ) );
 
-        var writeLineMethod = typeof( Console ).GetMethod( "WriteLine", [typeof( int )] )!;
+        var seen = new List<int>();
+        var addMethod = typeof( List<int> ).GetMethod( nameof( List<int>.Add ) )!;
 
         var body = Block(
             IfThen( continueCondition, Continue( customContinueLabel ) ),
             IfThenElse(
                 breakCondition,
                 Break( customBreakLabel ),
-                Call( writeLineMethod, element )
+                Call( Constant( seen ), addMethod, element )
             )
         );
 
@@ -94,7 +100,8 @@ public class ForEachExpressionTests
 
         compiledLambda();
 
-        // Assert: No assert needed
+        // Assert
+        Assert.AreEqual( "1, 3", string.Join( ", ", seen ) );
     }
 
     [TestMethod]
@@ -166,5 +173,338 @@ public class ForEachExpressionTests
         Assert.AreEqual( 3, results[2] );
         Assert.AreEqual( 4, results[3] );
         Assert.AreEqual( 5, results[4] );
+    }
+
+    // Cleanup
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_WhenTheLoopEnds( CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        var result = Lambda<Func<int>>( Block(
+            [sum],
+            ForEach( Constant( source ), element, AddAssign( sum, element ) ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 6, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_OnBreak( CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        var result = Lambda<Func<int>>( Block(
+            [sum],
+            ForEach( Constant( source ), element, ( breakLabel, _ ) => Block(
+                IfThen( Equal( element, Constant( 2 ) ), Break( breakLabel ) ),
+                AddAssign( sum, element )
+            ) ),
+            Call( Constant( source ), nameof( Source.AssertDisposedOnce ), null ), // before the code after the loop
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 1, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldNotSkipItems_OnContinue( CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        var result = Lambda<Func<int>>( Block(
+            [sum],
+            ForEach( Constant( source ), element, ( _, continueLabel ) => Block(
+                IfThen( Equal( element, Constant( 2 ) ), Continue( continueLabel ) ),
+                AddAssign( sum, element )
+            ) ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 4, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_OnReturn( CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+        var returnLabel = Label( typeof( int ), "return" );
+
+        var result = Lambda<Func<int>>( Block(
+            ForEach( Constant( source ), element, IfThen( Equal( element, Constant( 2 ) ), Return( returnLabel, element ) ) ),
+            Label( returnLabel, Constant( 0 ) )
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 2, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_OnException( CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+
+        var run = Lambda<Action>(
+            ForEach( Constant( source ), element, Throw( Constant( new InvalidOperationException( "body" ) ) ) )
+        ).Compile( compiler );
+
+        var ex = Assert.ThrowsExactly<InvalidOperationException>( run );
+
+        Assert.AreEqual( "body", ex.Message );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDisposeEachEnumerator_WhenNested( CompilerType compiler )
+    {
+        var (outer, inner) = (new Source(), new Source());
+        var (x, y, sum) = (Variable( typeof( int ), "x" ), Variable( typeof( int ), "y" ), Variable( typeof( int ), "sum" ));
+
+        var result = Lambda<Func<int>>( Block(
+            [sum],
+            ForEach( Constant( outer ), x, ForEach( Constant( inner ), y, ( breakLabel, _ ) => Block(
+                AddAssign( sum, y ),
+                Break( breakLabel )
+            ) ) ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 3, result );
+        Assert.AreEqual( 3, inner.Opened );
+        Assert.AreEqual( 3, inner.Disposed );
+        outer.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldAcceptAnEnumerator_ThatIsNotDisposable( CompilerType compiler )
+    {
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        // An array's IEnumerator is not IDisposable.
+        var result = Lambda<Func<int>>( Block(
+            [sum],
+            ForEach( Constant( new[] { 1, 2, 3 } ), element, AddAssign( sum, element ) ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 6, result );
+    }
+
+    [TestMethod]
+    [DataRow( CompleterType.Immediate, CompilerType.Fast )]
+    [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
+    [DataRow( CompleterType.Deferred, CompilerType.Fast )]
+    [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
+    public async Task ForEachExpression_ShouldDispose_WhenTheLoopEnds_WithAwaits( CompleterType completer, CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        var result = await Lambda<Func<Task<int>>>( BlockAsync(
+            [sum],
+            ForEach( Constant( source ), element, Assign( sum, Add( sum, Await( AsyncHelper.Completer( Constant( completer ), element ) ) ) ) ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 6, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompleterType.Immediate, CompilerType.Fast )]
+    [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
+    [DataRow( CompleterType.Deferred, CompilerType.Fast )]
+    [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
+    public async Task ForEachExpression_ShouldDispose_OnBreak_WithAwaits( CompleterType completer, CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+
+        var result = await Lambda<Func<Task<int>>>( BlockAsync(
+            [sum],
+            ForEach( Constant( source ), element, ( breakLabel, _ ) => Block(
+                Assign( sum, Add( sum, Await( AsyncHelper.Completer( Constant( completer ), element ) ) ) ),
+                IfThen( Equal( element, Constant( 2 ) ), Break( breakLabel ) )
+            ) ),
+            Call( Constant( source ), nameof( Source.AssertDisposedOnce ), null ), // before the code after the loop
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 3, result );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompleterType.Immediate, CompilerType.Fast )]
+    [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
+    [DataRow( CompleterType.Deferred, CompilerType.Fast )]
+    [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
+    public async Task ForEachExpression_ShouldLeaveTheLoop_OnGoto_WithAwaits( CompleterType completer, CompilerType compiler )
+    {
+        var source = new Source();
+        var (element, sum) = (Variable( typeof( int ), "element" ), Variable( typeof( int ), "sum" ));
+        var doneLabel = Label( "done" );
+
+        var result = await Lambda<Func<Task<int>>>( BlockAsync(
+            [sum],
+            ForEach( Constant( source ), element, Block(
+                Assign( sum, Add( sum, Await( AsyncHelper.Completer( Constant( completer ), element ) ) ) ),
+                IfThen( Equal( element, Constant( 2 ) ), Goto( doneLabel ) )
+            ) ),
+            AddAssign( sum, Constant( 100 ) ), // skipped by the jump
+            Label( doneLabel ),
+            sum
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 3, result );
+        // The enumerator is not disposed here. A lowered async block jumps past any finally,
+        // so this is the same for a try or a using.
+    }
+
+    [TestMethod]
+    [DataRow( CompleterType.Immediate, CompilerType.Fast )]
+    [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
+    [DataRow( CompleterType.Deferred, CompilerType.Fast )]
+    [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
+    public async Task ForEachExpression_ShouldDispose_OnException_WithAwaits( CompleterType completer, CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+
+        var run = Lambda<Func<Task>>( BlockAsync(
+            ForEach( Constant( source ), element, Block(
+                Await( AsyncHelper.Completer( Constant( completer ), element ) ),
+                Throw( Constant( new InvalidOperationException( "body" ) ) )
+            ) )
+        ) ).Compile( compiler );
+
+        var ex = await Assert.ThrowsExactlyAsync<InvalidOperationException>( run );
+
+        Assert.AreEqual( "body", ex.Message );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_WhenTheLoopEnds_WithYields( CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+
+        var items = Lambda<Func<IEnumerable<int>>>( BlockEnumerable(
+            ForEach( Constant( source ), element, YieldReturn( element ) )
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( "1,2,3", string.Join( ",", items ) );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_OnBreak_WithYields( CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+
+        var items = Lambda<Func<IEnumerable<int>>>( BlockEnumerable(
+            ForEach( Constant( source ), element, ( breakLabel, _ ) => Block(
+                YieldReturn( element ),
+                IfThen( Equal( element, Constant( 2 ) ), Break( breakLabel ) )
+            ) ),
+            YieldReturn( Constant( 9 ) )
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( "1,2,9", string.Join( ",", items ) );
+        source.AssertDisposedOnce();
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldDispose_WhenTheCallerStopsEarly_WithYields( CompilerType compiler )
+    {
+        var source = new Source();
+        var element = Variable( typeof( int ), "element" );
+
+        var items = Lambda<Func<IEnumerable<int>>>( BlockEnumerable(
+            ForEach( Constant( source ), element, YieldReturn( element ) )
+        ) ).Compile( compiler )();
+
+        Assert.AreEqual( 1, items.First() );
+        source.AssertDisposedOnce();
+    }
+
+    private sealed class Source : IEnumerable<int>
+    {
+        public int Opened { get; private set; }
+        public int Disposed { get; private set; }
+
+        public void AssertDisposedOnce()
+        {
+            Assert.AreEqual( 1, Opened );
+            Assert.AreEqual( 1, Disposed );
+        }
+
+        public IEnumerator<int> GetEnumerator()
+        {
+            Opened++;
+
+            try
+            {
+                yield return 1;
+                yield return 2;
+                yield return 3;
+            }
+            finally
+            {
+                Disposed++;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
