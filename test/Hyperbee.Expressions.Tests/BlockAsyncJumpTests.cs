@@ -417,6 +417,44 @@ public class BlockAsyncJumpTests
             Label( exit, Constant( 5 ) ) ) );
     }
 
+    [TestMethod]
+    [DynamicData( nameof( Compilers ) )]
+    public Task Return_ShouldKeepItsType_InALambda( CompleterType completer, CompilerType compiler )
+    {
+        var (exit, inner) = (Label( typeof( int ), "return" ), Label( typeof( string ), "inner" ));
+
+        return Verify( completer, compiler, "= 5", wait => Body(
+            IfThen( Constant( false ), Return( exit, wait( Constant( 1 ) ) ) ),
+            Invoke( Lambda<Func<string>>( Block( IfThen( Constant( true ), Return( inner, Constant( "text" ) ) ), Label( inner, Constant( "" ) ) ) ) ),
+            Label( exit, Constant( 5 ) ) ) );
+    }
+
+    [TestMethod]
+    [DynamicData( nameof( Compilers ) )]
+    public async Task Return_ShouldLeaveOnlyItsOwnBlock_WhenBlocksAreNested( CompleterType completer, CompilerType compiler )
+    {
+        var (exit, inner) = (Label( typeof( int ), "return" ), Label( typeof( string ), "inner" ));
+        var text = Variable( typeof( string ), "text" );
+
+        Expression Wait( Expression value ) => Await( AsyncHelper.Completer( Constant( completer ), value ) );
+
+        var block = BlockAsync(
+            [text],
+            Assign( text, Await( BlockAsync(
+                Wait( Constant( 1 ) ),
+                IfThen( Constant( true ), Return( inner, Constant( "seven" ) ) ),
+                Log( "skipped" ),
+                Label( inner, Constant( "" ) ) ) ) ),
+            Log( "after" ),
+            IfThen( Equal( text, Constant( "seven" ) ), Return( exit, Constant( 7 ) ) ),
+            Log( "skipped" ),
+            Label( exit, Constant( 0 ) ) );
+
+        var result = await Lambda<Func<Task<int>>>( block ).Compile( compiler )();
+
+        Assert.AreEqual( "after = 7", Describe( result ) );
+    }
+
     // Using and foreach
 
     [TestMethod]
