@@ -74,25 +74,27 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
         if ( _stateMachine != null )
             return _stateMachine;
 
+        var externVariables = ExternVariables.Create( Variables, Expressions );
+
         var stateMachine = AsyncStateMachineBuilder.Create(
             Result.Type,
             LoweringTransformer,
             RuntimeOptions,
-            ExternVariables.Create( Variables, Expressions ),
-            CanEmitIntoType() );
+            externVariables,
+            CanEmitIntoType( externVariables ) );
 
         return Interlocked.CompareExchange( ref _stateMachine, stateMachine, null ) ?? stateMachine;
     }
 
     // The body may be emitted into the machine's own method unless it reaches a non-public
     // member -- only a DynamicMethod is created with visibility checks skipped. The scan is a
-    // full walk, so the switch is read first and short-circuits it. RuntimeVariables needs a
-    // lambda that captures the machine, which has no type to capture while it is being built.
+    // full walk, so the switch is read first and short-circuits it. A body
+    // that shares a variable with a lambda needs a closure, which a method of its own has not.
 
-    private bool CanEmitIntoType() =>
+    private bool CanEmitIntoType( ExternVariables externVariables ) =>
         (RuntimeOptions?.EmitMoveNextIntoType ?? true)
         && !VisibilityScanner.HasNonPublicReferences( Expressions )
-        && !HoistedRuntimeVariables.Any( Expressions );
+        && !SharedVariableScanner.HasSharedVariables( Variables, Expressions, externVariables );
 
     private AsyncLoweringInfo LoweringTransformer()
     {

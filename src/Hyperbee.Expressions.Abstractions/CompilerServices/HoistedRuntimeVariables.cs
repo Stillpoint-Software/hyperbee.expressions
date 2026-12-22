@@ -50,19 +50,6 @@ public sealed class HoistedRuntimeVariables : IRuntimeVariables
     }
 
     /// <summary>
-    /// Whether any of the expressions holds a node.
-    /// </summary>
-    internal static bool Any( IReadOnlyList<Expression> expressions )
-    {
-        var finder = new Finder();
-
-        for ( var index = 0; index < expressions.Count && !finder.Found; index++ )
-            finder.Visit( expressions[index] );
-
-        return finder.Found;
-    }
-
-    /// <summary>
     /// Replaces a node whose variables have moved.
     /// </summary>
     /// <param name="node">The node.</param>
@@ -106,18 +93,5 @@ public sealed class HoistedRuntimeVariables : IRuntimeVariables
                 Lambda<Func<int, object>>( Switch( index, Constant( null, typeof( object ) ), [.. getters] ), index ),
                 Lambda<Action<int, object>>( Switch( index, Empty(), [.. setters] ), index, value ) ),
             node.Type );
-    }
-
-    private sealed class Finder : ExpressionVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override Expression Visit( Expression node ) => Found ? node : base.Visit( node );
-
-        protected override Expression VisitRuntimeVariables( RuntimeVariablesExpression node )
-        {
-            Found = true;
-            return node;
-        }
     }
 }
