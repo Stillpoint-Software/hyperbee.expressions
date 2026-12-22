@@ -135,6 +135,11 @@ internal sealed class HoistingVisitor : ExpressionVisitor
             : node;
     }
 
+    protected override Expression VisitRuntimeVariables( RuntimeVariablesExpression node )
+    {
+        return HoistedRuntimeVariables.Replace( node, VisitParameter );
+    }
+
     protected override Expression VisitBlock( BlockExpression node )
     {
         var count = Shadow( node.Variables );

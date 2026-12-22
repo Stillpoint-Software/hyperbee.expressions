@@ -102,11 +102,13 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
 
     // The body may be emitted into the machine's own method unless it reaches a non-public
     // member -- only a DynamicMethod is created with visibility checks skipped. The scan is a
-    // full walk, so the switch is read first and short-circuits it.
+    // full walk, so the switch is read first and short-circuits it. RuntimeVariables needs a
+    // lambda that captures the machine, which has no type to capture while it is being built.
 
     private bool CanEmitIntoType() =>
         (RuntimeOptions?.EmitMoveNextIntoType ?? true)
-        && !VisibilityScanner.HasNonPublicReferences( Expressions );
+        && !VisibilityScanner.HasNonPublicReferences( Expressions )
+        && !HoistedRuntimeVariables.Any( Expressions );
 
     private EnumerableLoweringInfo LoweringTransformer()
     {
