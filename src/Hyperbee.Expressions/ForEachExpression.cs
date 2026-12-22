@@ -10,6 +10,7 @@ public class ForEachExpression : Expression
     private static readonly MethodInfo GetCurrentMethod;
     private static readonly MethodInfo MoveNextMethod;
     private static readonly MethodInfo GetEnumeratorMethod;
+    private static readonly MethodInfo DisposeMethod;
 
     public Expression Collection { get; }
     public ParameterExpression Element { get; }
@@ -23,6 +24,7 @@ public class ForEachExpression : Expression
         GetEnumeratorMethod = typeof( IEnumerable ).GetMethod( "GetEnumerator" );
         MoveNextMethod = typeof( IEnumerator ).GetMethod( "MoveNext" );
         GetCurrentMethod = typeof( IEnumerator ).GetProperty( "Current" )!.GetMethod;
+        DisposeMethod = typeof( IDisposable ).GetMethod( "Dispose" );
     }
 
     internal ForEachExpression( Expression collection, ParameterExpression element, Expression body )
@@ -75,22 +77,35 @@ public class ForEachExpression : Expression
     public override Expression Reduce()
     {
         var enumerator = Variable( typeof( IEnumerator ), "enumerator" );
+        var disposable = Variable( typeof( IDisposable ), "disposable" );
+
+        var loop = Loop(
+            IfThenElse(
+                Call( enumerator, MoveNextMethod! ),
+                Block(
+                    Assign( Element, Convert( Call( enumerator, GetCurrentMethod! ), Element.Type ) ),
+                    Body
+                ),
+                Break( BreakLabel )
+            ),
+            BreakLabel,
+            ContinueLabel
+        );
+
+        // IEnumerator is not disposable itself, but the enumerator behind it can be.
+        // Disposing it is what runs the cleanup code of an iterator left early.
+        var dispose = Block(
+            Assign( disposable, TypeAs( enumerator, typeof( IDisposable ) ) ),
+            IfThen(
+                NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
+                Call( disposable, DisposeMethod! )
+            )
+        );
 
         return Block(
-            [enumerator, Element],
+            [enumerator, disposable, Element],
             Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
-            Loop(
-                IfThenElse(
-                    Call( enumerator, MoveNextMethod! ),
-                    Block(
-                        Assign( Element, Convert( Call( enumerator, GetCurrentMethod! ), Element.Type ) ),
-                        Body
-                    ),
-                    Break( BreakLabel )
-                ),
-                BreakLabel,
-                ContinueLabel
-            )
+            TryFinally( loop, dispose )
         );
     }
 

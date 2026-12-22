@@ -17,10 +17,12 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         ThrowIf.Null( expressions, nameof( expressions ) );
         ThrowIf.Zero( expressions.Length, nameof( expressions ) );
 
-        ExpressionMatcher = new ExpressionMatcher( expr => expr is YieldExpression or EnumerableBlockExpression );
-        VariableResolver = new VariableResolver( localVariables, scopedVariables, States );
+        var (variables, rewritten) = JumpRewriter.Rewrite( localVariables, expressions, IsLowered );
 
-        VisitExpressions( expressions );
+        ExpressionMatcher = new ExpressionMatcher( IsLowered );
+        VariableResolver = new VariableResolver( variables, scopedVariables, States );
+
+        VisitExpressions( rewritten );
 
         StateOptimizer.Optimize( States );
 
@@ -34,6 +36,8 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         };
 
         // helpers
+
+        static bool IsLowered( Expression expr ) => expr is YieldExpression or EnumerableBlockExpression;
 
         void ThrowIfInvalid()
         {

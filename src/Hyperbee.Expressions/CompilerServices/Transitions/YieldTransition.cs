@@ -21,6 +21,7 @@ internal class YieldTransition : Transition
             // Yield Break
             expressions.Add(
                 Block(
+                    Assign( stateMachineInfo.StateField, Constant( FinishedState ) ),
                     Assign( stateMachineInfo.Success, Constant( true ) ),
                     Return( stateMachineInfo.ExitLabel, Constant( false ), typeof( bool ) )
                 )
