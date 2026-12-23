@@ -58,7 +58,7 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
 
     public override ExpressionType NodeType => ExpressionType.Extension;
     public Type EnumerableType => _enumerableType ??= GetYieldType();
-    public override Type Type => typeof( IEnumerable<> ).MakeGenericType( EnumerableType );
+    public override Type Type => typeof( IEnumerable<> ).MakeGenericType( RequireEnumerableType() );
     public override bool CanReduce => true;
 
     public override Expression Reduce()
@@ -74,7 +74,7 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         var externVariables = ExternVariables.Create( Variables, Expressions );
 
         var stateMachine = YieldStateMachineBuilder.Create(
-            EnumerableType,
+            RequireEnumerableType(),
             LoweringTransformer,
             RuntimeOptions,
             externVariables,
@@ -127,8 +127,17 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         }
         catch ( LoweringException ex )
         {
-            throw new InvalidOperationException( $"Unable to lower {nameof( AsyncBlockExpression )}.", ex );
+            throw new InvalidOperationException( $"Unable to lower {nameof( EnumerableBlockExpression )}.", ex );
         }
+    }
+
+    // The items take their type from the first yield return, so without one the block has no type
+
+    private Type RequireEnumerableType()
+    {
+        return EnumerableType != typeof( void )
+            ? EnumerableType
+            : throw new InvalidOperationException( "An enumerable block needs at least one YieldReturn that has a value." );
     }
 
     private Type GetYieldType()
