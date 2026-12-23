@@ -11,7 +11,8 @@ nav_order: 2
 generates an `IEnumerable<T>` state machine that executes `YieldExpression` nodes, producing a lazy
 sequence that callers can iterate.
 
-The element type `T` is inferred from the `YieldReturn` expressions in the block.
+The element type `T` is inferred from the `YieldReturn` expressions in the block. A block needs at
+least one: without it, `Type` and `Reduce()` throw `InvalidOperationException`.
 
 ---
 
