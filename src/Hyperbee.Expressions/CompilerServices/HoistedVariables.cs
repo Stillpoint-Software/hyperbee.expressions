@@ -100,7 +100,7 @@ internal static class HoistedVariables
 
 internal sealed class HoistingVisitor : ExpressionVisitor
 {
-    private readonly Dictionary<ParameterExpression, MemberExpression> _fieldMembers;
+    private readonly Dictionary<ParameterExpression, Expression> _fieldMembers;
     // A variable shadowed more than once is unshadowed in the same order, so the depth is a
     // count rather than a flag. A list scanned per parameter node was the alternative.
     private readonly Dictionary<ParameterExpression, int> _shadowDepth = [];
@@ -111,7 +111,7 @@ internal sealed class HoistingVisitor : ExpressionVisitor
         IReadOnlyDictionary<ParameterExpression, FieldInfo> variableFields,
         ExternVariables externVariables = null )
     {
-        _fieldMembers = new Dictionary<ParameterExpression, MemberExpression>(
+        _fieldMembers = new Dictionary<ParameterExpression, Expression>(
             variableFields.Count + ( externVariables?.Count ?? 0 ) );
 
         foreach ( var (variable, field) in variableFields )

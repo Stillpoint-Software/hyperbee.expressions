@@ -68,7 +68,12 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         // compiled its own MoveNext, and discarded all but the last -- three times over for
         // a single compile, which was most of what BlockEnumerable cost to compile.
 
-        if ( _stateMachine != null )
+        // A machine built for a compiler that saves its output belongs to that compiler's
+        // module, so it is not shared.
+
+        var ownModule = CoroutineBuilderContext.Current is ICoroutineModuleProvider;
+
+        if ( _stateMachine != null && !ownModule )
             return _stateMachine;
 
         var externVariables = ExternVariables.Create( Variables, Expressions );
@@ -78,9 +83,11 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
             LoweringTransformer,
             RuntimeOptions,
             externVariables,
-            CanEmitIntoType( externVariables ) );
+            ownModule || CanEmitIntoType( externVariables ) );
 
-        return Interlocked.CompareExchange( ref _stateMachine, stateMachine, null ) ?? stateMachine;
+        return ownModule
+            ? stateMachine
+            : Interlocked.CompareExchange( ref _stateMachine, stateMachine, null ) ?? stateMachine;
     }
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )

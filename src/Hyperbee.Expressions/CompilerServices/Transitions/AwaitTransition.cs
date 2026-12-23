@@ -63,6 +63,13 @@ internal class AwaitTransition : Transition
                     ? [AwaiterVariable.Type]
                     : [AwaiterVariable.Type, source.StateMachine.Type] );
 
+            // A type that is being saved to a file can't list its interfaces until it is
+            // finished, so the tree reaches the interface through object.
+
+            Expression stateMachine = CoroutineBuilderContext.Current is ICoroutineModuleProvider
+                ? Convert( Convert( source.StateMachine, typeof( object ) ), typeof( System.Runtime.CompilerServices.IAsyncStateMachine ) )
+                : source.StateMachine;
+
             var body = new List<Expression>
             {
 #if FAST_COMPILER
@@ -80,7 +87,7 @@ internal class AwaitTransition : Transition
                             source.BuilderField,
                             awaitUnsafeOnCompleted,
                             AwaiterVariable,
-                            source.StateMachine
+                            stateMachine
                         ),
                         Return( source.ExitLabel )
                     )

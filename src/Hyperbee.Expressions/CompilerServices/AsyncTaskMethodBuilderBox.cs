@@ -51,6 +51,15 @@ public sealed class AsyncTaskMethodBuilderBox<TResult>
         Builder.Start( ref stateMachine );
     }
 
+    /// <summary>
+    /// As <see cref="Start{TStateMachine}"/>, but taking the state machine as its interface.
+    /// A generic method can't be bound over a type that is being saved to a file.
+    /// </summary>
+    public void Start( IAsyncStateMachine stateMachine )
+    {
+        Builder.Start( ref stateMachine );
+    }
+
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
     public void SetResult( TResult result )
     {

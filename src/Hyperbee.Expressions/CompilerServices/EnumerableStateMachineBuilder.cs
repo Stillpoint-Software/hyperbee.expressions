@@ -134,6 +134,8 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
 
         var body = CreateMoveNextBodyExpression( context, stateMachine, typeBuilder );
 
+        RequireClosedBody( stateMachine, body );
+
         var constants = methodBuilder.Emit( [stateMachine], body, typeof( bool ), moveNextMethod, constantsFieldBuilder );
 
         typeBuilder.DefineMethodOverride( moveNextMethod, baseType.GetMethod( nameof( EnumerableStateMachineBase<TResult>.MoveNext ) )! );
@@ -428,8 +430,9 @@ public static class YieldStateMachineBuilder
         var typeId = Interlocked.Increment( ref __id );
         var typeName = $"{StateMachineTypeName}{typeId}";
 
-        // Get ModuleBuilder from provider using ModuleKind.Enumerable
-        var moduleBuilder = options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Enumerable );
+        // A compiler that saves its output names the module. Otherwise the options do.
+        var moduleBuilder = ( CoroutineBuilderContext.Current as ICoroutineModuleProvider )?.Module
+            ?? options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Enumerable );
 
         var stateMachineBuilder = new EnumerableStateMachineBuilder<TResult>( moduleBuilder, typeName );
         var stateMachineExpression = stateMachineBuilder.CreateStateMachine( loweringTransformer, __id, externVariables, canEmitIntoType );
