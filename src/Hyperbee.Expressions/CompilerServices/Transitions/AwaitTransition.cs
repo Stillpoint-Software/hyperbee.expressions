@@ -70,6 +70,12 @@ internal class AwaitTransition : Transition
                 ? Convert( Convert( source.StateMachine, typeof( object ) ), typeof( System.Runtime.CompilerServices.IAsyncStateMachine ) )
                 : source.StateMachine;
 
+            // The awaiter is passed by reference from a local, as C# does. The machine can resume on
+            // another thread and store its next awaiter before this call returns, and the interpreter
+            // then writes the argument back to where it came from.
+
+            var registered = Variable( AwaiterVariable.Type, "registered" );
+
             var body = new List<Expression>
             {
 #if FAST_COMPILER
@@ -82,11 +88,13 @@ internal class AwaitTransition : Transition
                 IfThen(
                     IsFalse( Property( AwaiterVariable, "IsCompleted" ) ),
                     Block(
+                        [registered],
                         Assign( source.StateField, Constant( StateId ) ),
+                        Assign( registered, AwaiterVariable ),
                         Call(
                             source.BuilderField,
                             awaitUnsafeOnCompleted,
-                            AwaiterVariable,
+                            registered,
                             stateMachine
                         ),
                         Return( source.ExitLabel )
