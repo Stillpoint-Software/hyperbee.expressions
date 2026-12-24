@@ -90,7 +90,10 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
         bodyExpression.Add( Call(
             Field( stateMachineVariable, builderField ),
-            builderField.FieldType.GetMethod( "Start" )!.MakeGenericMethod( stateMachineType ),
+            stateMachineType is TypeBuilder
+                ? builderField.FieldType.GetMethod( "Start", [typeof( IAsyncStateMachine )] )!
+                : Array.Find( builderField.FieldType.GetMethods(), method => method.Name == "Start" && method.IsGenericMethod )!
+                    .MakeGenericMethod( stateMachineType ),
             stateMachineVariable ) );
 
         bodyExpression.Add( Property(
@@ -162,6 +165,8 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
             Field( stateMachine, stateFieldBuilder ),
             Field( stateMachine, builderFieldBuilder ),
             Field( stateMachine, finalResultFieldBuilder! ) );
+
+        RequireClosedBody( stateMachine, body );
 
         var constants = methodBuilder.Emit( [stateMachine], body, typeof( void ), moveNextMethod, constantsFieldBuilder );
 
@@ -475,8 +480,9 @@ public static class AsyncStateMachineBuilder
         var typeId = Interlocked.Increment( ref __id );
         var typeName = $"{StateMachineTypeName}{typeId}";
 
-        // Get ModuleBuilder from provider using ModuleKind.Async
-        var moduleBuilder = options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Async );
+        // A compiler that saves its output names the module. Otherwise the options do.
+        var moduleBuilder = ( CoroutineBuilderContext.Current as ICoroutineModuleProvider )?.Module
+            ?? options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Async );
 
         var stateMachineBuilder = new AsyncStateMachineBuilder<TResult>( moduleBuilder, typeName, options );
         var stateMachineExpression = stateMachineBuilder.CreateStateMachine( loweringTransformer, __id, externVariables, canEmitIntoType );

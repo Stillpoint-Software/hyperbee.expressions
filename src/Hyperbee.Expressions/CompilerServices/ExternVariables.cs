@@ -47,7 +47,14 @@ internal sealed class ExternVariables
     {
         var free = FreeVariableScanner.Find( declared, expressions, out var assigned );
 
-        if ( free.Count == 0 || assigned.Count > 0 )
+        // A loop declares its variable only once it is reduced, so the scan can report one
+        // that is not really free. Without a closure to fall back on, carry the cells and let
+        // the builder check the finished body.
+
+        if ( CoroutineBuilderContext.Current is ICoroutineModuleProvider )
+            free.RemoveWhere( variable => assigned.Contains( variable ) || !CanCarry( variable ) );
+
+        if ( free.Count == 0 || ( assigned.Count > 0 && free.Overlaps( assigned ) ) )
             return null;
 
         // Copying a variable into a field is a snapshot unless the variable is itself a
@@ -56,7 +63,7 @@ internal sealed class ExternVariables
 
         foreach ( var variable in free )
         {
-            if ( !variable.Type.IsGenericType || variable.Type.GetGenericTypeDefinition() != typeof( StrongBox<> ) )
+            if ( !CanCarry( variable ) )
                 return null;
         }
 
@@ -75,15 +82,28 @@ internal sealed class ExternVariables
         return new ExternVariables( variables, fieldNames );
     }
 
+    // A block inside another block reads the outer one's variables through its state machine,
+    // which is one object for as long as it runs. A state machine has an open type only while
+    // its body is emitted into it.
+
+    private static bool CanCarry( ParameterExpression variable ) =>
+        variable.Type.IsGenericType && variable.Type.GetGenericTypeDefinition() == typeof( StrongBox<> )
+        || variable.Type is TypeBuilder && CoroutineBuilderContext.Current is ICoroutineModuleProvider;
+
     public void DefineFields( TypeBuilder typeBuilder )
     {
         _fields = new FieldBuilder[_variables.Length];
 
         for ( var index = 0; index < _variables.Length; index++ )
         {
-            _fields[index] = typeBuilder.DefineField( _fieldNames[index], _variables[index].Type, FieldAttributes.Public );
+            _fields[index] = typeBuilder.DefineField( _fieldNames[index], FieldType( _variables[index] ), FieldAttributes.Public );
         }
     }
+
+    // The type of an enclosing state machine is still open, so a field can't have it yet
+
+    private static Type FieldType( ParameterExpression variable ) =>
+        variable.Type is TypeBuilder ? typeof( object ) : variable.Type;
 
     /// <summary>
     /// Adds the fields carrying the enclosing variables, so a copy of the machine can carry
@@ -120,7 +140,7 @@ internal sealed class ExternVariables
     /// the state field, the success flag and the exit label, none of which are extern.
     /// </remarks>
     public void AddFieldMembers(
-        Dictionary<ParameterExpression, MemberExpression> members,
+        Dictionary<ParameterExpression, Expression> members,
         ParameterExpression stateMachine,
         Type stateMachineType )
     {
@@ -132,7 +152,11 @@ internal sealed class ExternVariables
                 ? _fields[index]
                 : (FieldInfo) stateMachineType.GetField( _fieldNames[index] )!;
 
-            members[_variables[index]] = Field( stateMachine, field );
+            var member = Field( stateMachine, field );
+
+            members[_variables[index]] = member.Type == _variables[index].Type
+                ? member
+                : Convert( member, _variables[index].Type );
         }
     }
 }

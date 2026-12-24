@@ -27,6 +27,10 @@ public enum ModuleKind
 }
 ```
 
+A compiler that saves its output to a file names the module itself, because a saved assembly
+can't refer to a type that exists only in memory. The provider is not used then. See
+`CompileToMethod` in `Hyperbee.Expressions.Compiler`.
+
 ---
 
 ## Built-in Providers

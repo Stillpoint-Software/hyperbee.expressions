@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -12,7 +13,7 @@ internal delegate TResult AwaitBinderGetResultDelegate<TAwaiter, out TResult>( r
 /// emitted code and reaches these directly; not intended for use from source.
 /// </summary>
 [EditorBrowsable( EditorBrowsableState.Never )]
-public class AwaitBinder
+public class AwaitBinder : IRecreatableConstant
 {
     public Type TargetType { get; }
     public MethodInfo WaitMethod { get; }
@@ -50,6 +51,12 @@ public class AwaitBinder
         if ( getResultImplDelegate != null )
             RuntimeHelpers.PrepareDelegate( getResultImplDelegate );
     }
+
+    /// <summary>Gets the binder for an awaitable type. Saved code calls this.</summary>
+    public static AwaitBinder ForType( Type targetType ) => AwaitBinderFactory.GetOrCreate( targetType );
+
+    Expression IRecreatableConstant.ToExpression() =>
+        Expression.Call( typeof( AwaitBinder ), nameof( ForType ), null, Expression.Constant( TargetType, typeof( Type ) ) );
 
     // Wait methods
 

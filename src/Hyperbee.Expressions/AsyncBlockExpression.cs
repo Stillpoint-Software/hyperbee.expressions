@@ -71,7 +71,12 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
         // loses publishes nothing -- but every caller has to see the same one, or a tree
         // rewritten against one machine ends up running another.
 
-        if ( _stateMachine != null )
+        // A machine built for a compiler that saves its output belongs to that compiler's
+        // module, so it is not shared.
+
+        var ownModule = CoroutineBuilderContext.Current is ICoroutineModuleProvider;
+
+        if ( _stateMachine != null && !ownModule )
             return _stateMachine;
 
         var externVariables = ExternVariables.Create( Variables, Expressions );
@@ -81,9 +86,11 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
             LoweringTransformer,
             RuntimeOptions,
             externVariables,
-            CanEmitIntoType( externVariables ) );
+            ownModule || CanEmitIntoType( externVariables ) );
 
-        return Interlocked.CompareExchange( ref _stateMachine, stateMachine, null ) ?? stateMachine;
+        return ownModule
+            ? stateMachine
+            : Interlocked.CompareExchange( ref _stateMachine, stateMachine, null ) ?? stateMachine;
     }
 
     // The body may be emitted into the machine's own method unless it reaches a non-public

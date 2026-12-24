@@ -28,10 +28,16 @@ public class UsingExpression : Expression
         var disposableVariable = DisposeVariable ?? Variable( Disposable.Type );
         var disposableAssignment = Assign( disposableVariable, Disposable );
 
-        var finallyBlock = IfThen(
-            NotEqual( disposableVariable, Constant( null ) ),
-            Call( disposableVariable, nameof( IDisposable.Dispose ), Type.EmptyTypes )
-        );
+        // The interface method, because a type can implement Dispose explicitly. A struct is called in
+        // place, because a boxed copy would be the one disposed.
+
+        var type = disposableVariable.Type;
+        var dispose = typeof( IDisposable ).GetMethod( nameof( IDisposable.Dispose ) )!;
+
+        Expression finallyBlock = Call( disposableVariable, dispose );
+
+        if ( !type.IsValueType )
+            finallyBlock = IfThen( ReferenceNotEqual( disposableVariable, Constant( null, type ) ), finallyBlock );
 
         return Block(
             [disposableVariable],

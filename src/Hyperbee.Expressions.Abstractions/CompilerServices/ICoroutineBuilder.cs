@@ -51,3 +51,29 @@ public interface ICoroutineMethodBuilder
         System.Reflection.Emit.MethodBuilder method,
         System.Reflection.FieldInfo constantsField );
 }
+
+/// <summary>
+/// An optional capability on an <see cref="ICoroutineDelegateBuilder"/>: naming the module
+/// that state machine types belong in, for a compiler whose output is saved to a file.
+/// </summary>
+/// <remarks>
+/// A saved assembly can't refer to a type that exists only in memory, or hold a delegate that
+/// was compiled in memory. So this module replaces the one from
+/// <c>ExpressionRuntimeOptions.ModuleBuilderProvider</c>, and the body is always emitted into
+/// the state machine. A builder with this capability has to be an
+/// <see cref="ICoroutineMethodBuilder"/> that can emit nested lambdas.
+/// </remarks>
+public interface ICoroutineModuleProvider
+{
+    System.Reflection.Emit.ModuleBuilder Module { get; }
+}
+
+/// <summary>
+/// A constant that a compiler can recreate in saved code, where the object itself isn't
+/// available.
+/// </summary>
+public interface IRecreatableConstant
+{
+    /// <summary>An expression that gets an equivalent object when it runs.</summary>
+    Expression ToExpression();
+}

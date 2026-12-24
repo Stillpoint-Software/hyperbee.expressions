@@ -100,6 +100,24 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
         List<FieldAssignment> assignments );
 
     /// <summary>
+    /// Throws when a body that has to be a method of its own still reads a variable of the
+    /// enclosing expression. A closure would share the variable, and a saved method has none.
+    /// </summary>
+    protected static void RequireClosedBody( ParameterExpression stateMachine, Expression body )
+    {
+        if ( CoroutineBuilderContext.Current is not ICoroutineModuleProvider )
+            return;
+
+        var free = FreeVariableScanner.Find( [stateMachine], [body], out _ );
+
+        if ( free.Count > 0 )
+        {
+            throw new NotSupportedException(
+                $"A block that is saved to a file can't share the variable '{free.First().Name}', because it is declared in more than one place." );
+        }
+    }
+
+    /// <summary>
     /// The lowered body, with its variables hoisted onto the machine's fields, followed by
     /// the antecedents that close it.
     /// </summary>

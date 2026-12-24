@@ -17,6 +17,20 @@ public class UsingExpressionTests
         }
     }
 
+    private class ExplicitResource : IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        void IDisposable.Dispose() => IsDisposed = true;
+    }
+
+    private struct StructResource( List<string> log ) : IDisposable
+    {
+        public int Uses;
+
+        public readonly void Dispose() => log.Add( $"disposed after {Uses}" );
+    }
+
     private bool _wasBodyExecuted;
 
     public void SetWasBodyExecuted()
@@ -186,5 +200,34 @@ public class UsingExpressionTests
         }
 
         Assert.IsTrue( resource.IsDisposed, "Resource should be disposed even if an exception is thrown." );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void UsingExpression_ShouldDispose_WhenDisposeIsExplicit( CompilerType compiler )
+    {
+        var resource = new ExplicitResource();
+
+        Lambda<Func<int>>( Using( Variable( typeof( ExplicitResource ) ), Constant( resource ), Constant( 5 ) ) ).Compile( compiler )();
+
+        Assert.IsTrue( resource.IsDisposed );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Interpret )]
+    public void UsingExpression_ShouldDisposeStruct_InPlace( CompilerType compiler )
+    {
+        var log = new List<string>();
+        var variable = Variable( typeof( StructResource ) );
+
+        var body = Assign( Field( variable, nameof( StructResource.Uses ) ), Constant( 3 ) );
+
+        Lambda<Func<int>>( Using( variable, Constant( new StructResource( log ) ), body ) ).Compile( compiler )();
+
+        Assert.AreEqual( "disposed after 3", log.Single() );
     }
 }
