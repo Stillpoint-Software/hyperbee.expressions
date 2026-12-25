@@ -15,7 +15,7 @@ public class BlockAsyncWithoutAwaitTests
     private readonly List<string> _log = [];
 
     public static IEnumerable<object[]> Compilers =>
-        from compiler in new[] { CompilerType.Fast, CompilerType.System, CompilerType.Interpret }
+        from compiler in new[] { CompilerType.Fast, CompilerType.System, CompilerType.Interpret, CompilerType.Hyperbee }
         from optimize in new[] { true, false }
         from emit in new[] { true, false }
         select new object[] { compiler, new ExpressionRuntimeOptions { Optimize = optimize, EmitMoveNextIntoType = emit } };
@@ -118,6 +118,15 @@ public class BlockAsyncWithoutAwaitTests
         return Verify( compiler, 3, Async( [x], [
             Assign( x, Constant( 0 ) ),
             Loop( IfThenElse( LessThan( x, Constant( 3 ) ), PreIncrementAssign( x ), Break( done, x ) ), done )
+        ], options ) );
+    }
+
+    [TestMethod]
+    [DynamicData( nameof( Compilers ) )]
+    public Task TryCatch_ShouldReturnItsValue( CompilerType compiler, ExpressionRuntimeOptions options )
+    {
+        return Verify( compiler, 1, Async( [
+            TryCatch( Constant( 1 ), Catch( typeof( InvalidOperationException ), Constant( 2 ) ) )
         ], options ) );
     }
 

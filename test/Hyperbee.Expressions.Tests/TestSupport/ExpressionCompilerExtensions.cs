@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.Compiler;
 
 #if FAST_COMPILER
 using FastExpressionCompiler;
@@ -10,7 +11,8 @@ public enum CompilerType
 {
     Fast,
     System,
-    Interpret
+    Interpret,
+    Hyperbee
 }
 
 /// <summary>
@@ -62,6 +64,11 @@ public static class ExpressionCompilerExtensions
             return expression.Compile( preferInterpretation: true );
         }
 
+        if ( compilerType == CompilerType.Hyperbee )
+        {
+            return HyperbeeCompiler.Compile( expression );
+        }
+
         return expression.Compile();
     }
 
@@ -91,6 +98,11 @@ public static class ExpressionCompilerExtensions
         if ( compilerType == CompilerType.Interpret )
         {
             return expression.Compile( preferInterpretation: true );
+        }
+
+        if ( compilerType == CompilerType.Hyperbee )
+        {
+            return HyperbeeCompiler.Compile( expression );
         }
 
         return expression.Compile();
@@ -124,6 +136,11 @@ public static class ExpressionCompilerExtensions
             return expression.Compile( preferInterpretation: true );
         }
 
+        if ( compilerType == CompilerType.Hyperbee )
+        {
+            return HyperbeeCompiler.Compile( expression );
+        }
+
         return expression.Compile();
     }
 
@@ -153,6 +170,11 @@ public static class ExpressionCompilerExtensions
         if ( compilerType == CompilerType.Interpret )
         {
             return expression.Compile( preferInterpretation: true );
+        }
+
+        if ( compilerType == CompilerType.Hyperbee )
+        {
+            return HyperbeeCompiler.Compile( expression );
         }
 
         return expression.Compile();
