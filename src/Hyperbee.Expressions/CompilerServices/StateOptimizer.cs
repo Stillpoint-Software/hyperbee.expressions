@@ -20,6 +20,22 @@ internal static class StateOptimizer
         RemoveUnreferenced( scopes, references );
     }
 
+    /// <summary>
+    /// Moves the final state behind the others, for a machine that is not optimized.
+    /// </summary>
+    /// <remarks>
+    /// The other states jump to the one that follows them. The final state runs on to the code
+    /// that ends the machine, so no state may come between.
+    /// </remarks>
+    internal static void MoveFinalStateLast( StateContext states )
+    {
+        var nodes = states.Scopes[0].States;
+        var finalNode = states.TailState;
+
+        nodes.Remove( finalNode );
+        nodes.Add( finalNode );
+    }
+
     private static void OptimizeOrder( ref int stateOrder, StateContext.Scope scope, HashSet<LabelTarget> references )
     {
         var nodes = scope.States;

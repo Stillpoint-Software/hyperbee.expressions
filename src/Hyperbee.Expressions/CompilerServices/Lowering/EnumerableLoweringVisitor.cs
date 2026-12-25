@@ -18,6 +18,8 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         ThrowIf.Zero( expressions.Length, nameof( expressions ) );
 
         var (variables, rewritten) = JumpRewriter.Rewrite( localVariables, expressions, IsLowered );
+        rewritten = VariableRewriter.Rewrite( variables, rewritten, IsLowered, IsEnclosing );
+        rewritten = OperandRewriter.Rewrite( rewritten, IsLowered );
 
         ExpressionMatcher = new ExpressionMatcher( IsLowered );
         VariableResolver = new VariableResolver( variables, scopedVariables, States );
@@ -38,6 +40,8 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         // helpers
 
         static bool IsLowered( Expression expr ) => expr is YieldExpression or EnumerableBlockExpression;
+
+        bool IsEnclosing( ParameterExpression variable ) => scopedVariables?.ContainsKey( variable ) ?? false;
 
         void ThrowIfInvalid()
         {

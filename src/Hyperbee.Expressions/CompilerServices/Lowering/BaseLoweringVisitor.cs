@@ -140,7 +140,6 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
         VariableResolver.AddLocalVariables( node.Variables );
 
         var currentSource = sourceState;
-        var previousVariable = resultVariable;
 
         StateNode firstGoto = null;
         StateNode previousTail = null;
@@ -155,12 +154,6 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
             {
                 var updated =
                     VisitBranch( expression, joinState, resultVariable ); // Warning: visitation mutates the tail state.
-
-                // handle last expression in the block
-                if ( index == count - 1 )
-                    previousVariable = updated.Result.Variable;
-
-                joinState.Result.Variable = previousVariable;
 
                 // Fix tail linked list of Transitions.
                 if ( previousTail != null )
@@ -178,8 +171,11 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
 
         var blockTransition = new GotoTransition { TargetNode = firstGoto ?? joinState };
 
-        sourceState.Result.Variable = previousVariable;
-        joinState.Result.Value = previousVariable;
+        // The tail state of the last expression assigns the result. The state that the
+        // expression starts with holds only the first thing it waits for: 1 + await x.
+
+        sourceState.Result.Variable = resultVariable;
+        joinState.Result.Value = resultVariable;
 
         States.ExitGroup( sourceState, blockTransition );
 
@@ -197,11 +193,16 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
 
         var resultVariable = VariableResolver.GetResultVariable( node, sourceState.StateId );
 
+        // An IfThen has nothing to run when the test is false. A default with a type is a value,
+        // which has to replace the one that the last run of a loop left in the result variable.
+
+        var hasIfFalse = node.IfFalse is not DefaultExpression || node.IfFalse.Type != typeof( void );
+
         var conditionalTransition = new ConditionalTransition
         {
             Test = updatedTest,
             IfTrue = VisitBranch( node.IfTrue, joinState, resultVariable ),
-            IfFalse = node.IfFalse is not DefaultExpression
+            IfFalse = hasIfFalse
                 ? VisitBranch( node.IfFalse, joinState, resultVariable )
                 : joinState,
         };
@@ -271,7 +272,7 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
 
         var resultVariable = VariableResolver.GetResultVariable( node, sourceState.StateId );
 
-        var switchTransition = new SwitchTransition { SwitchValue = updatedSwitchValue };
+        var switchTransition = new SwitchTransition { SwitchValue = updatedSwitchValue, Comparison = node.Comparison };
 
         // A switch without a default body still needs a fall-through target so the
         // transition graph (FallThroughNode / Optimize) has a node to point at. When no
@@ -285,7 +286,7 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
         foreach ( var switchCase in node.Cases )
         {
             switchTransition.AddSwitchCase(
-                [.. switchCase.TestValues],
+                [.. switchCase.TestValues.Select( VariableResolver.Resolve )],
                 VisitBranch( switchCase.Body, joinState, resultVariable )
             );
         }

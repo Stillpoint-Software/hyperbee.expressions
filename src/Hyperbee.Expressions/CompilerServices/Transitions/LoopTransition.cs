@@ -10,6 +10,12 @@ internal class LoopTransition : Transition
 
     internal override StateNode FallThroughNode => BodyNode;
 
+    public override void AddExpressions( List<Expression> expressions, StateMachineContext context )
+    {
+        base.AddExpressions( expressions, context );
+        expressions.Add( GotoOrFallThrough( context.StateNode.StateOrder, BodyNode ) );
+    }
+
     internal override void Optimize( HashSet<LabelTarget> references )
     {
         references.Add( BodyNode.NodeLabel );

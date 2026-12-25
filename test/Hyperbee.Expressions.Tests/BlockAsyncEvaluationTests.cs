@@ -66,6 +66,10 @@ public class BlockAsyncEvaluationTests
         ["And_CustomType_RunsRight"] = t => AndAlso( t.Run( "a", new EvaluationFlag( true ) ), t.Await( "b", new EvaluationFlag( true ) ) ),
         ["Or_CustomType_SkipsRight"] = t => OrElse( t.Run( "a", new EvaluationFlag( true ) ), t.Await( "b", new EvaluationFlag( false ) ) ),
         ["Or_CustomType_RunsRight"] = t => OrElse( t.Run( "a", new EvaluationFlag( false ) ), t.Await( "b", new EvaluationFlag( true ) ) ),
+        ["And_Nullable"] = t => Nullables<bool>( t, true, false, AndAlso ),
+        ["And_CustomType_Nullable"] = t => Nullables<EvaluationFlag>( t, new EvaluationFlag( true ), new EvaluationFlag( false ), AndAlso ),
+        ["Or_Nullable"] = t => Nullables<bool>( t, true, false, OrElse ),
+        ["Or_CustomType_Nullable"] = t => Nullables<EvaluationFlag>( t, new EvaluationFlag( true ), new EvaluationFlag( false ), OrElse ),
         ["Coalesce_SkipsRight"] = t => Coalesce( t.Run( "a", "x" ), t.Await( "b", "y" ) ),
         ["Coalesce_RunsRight"] = t => Coalesce( t.Run<string>( "a", null ), t.Await( "b", "y" ) ),
         ["Coalesce_AwaitsLeft"] = t => Coalesce( t.Await<string>( "a", null ), t.Run( "b", "y" ) ),
@@ -179,6 +183,27 @@ public class BlockAsyncEvaluationTests
         } ) )
     };
 
+    // What a compiler gets wrong without an await too
+
+    private static readonly HashSet<(string, CompilerType)> NotSupported =
+    [
+        ("Call_ByRefElement", CompilerType.Fast),
+        ("Call_SpanArgument", CompilerType.Interpret),
+        ("MemberInit_Order", CompilerType.Interpret)
+    ];
+
+    // Each pair of yes, no and null
+
+    private static Expression Nullables<T>( EvaluationTrace t, T yes, T no, Func<Expression, Expression, Expression> create ) where T : struct
+    {
+        var pairs =
+            from left in new T?[] { yes, no, null }
+            from right in new T?[] { yes, no, null }
+            select create( t.Run( "a", left ), t.Await( "b", right ) );
+
+        return Block( pairs.Select( ( pair, index ) => t.RunOf( $"{index}", pair ) ) );
+    }
+
     public static IEnumerable<object[]> CaseData =>
         from name in Cases.Keys
         from compiler in new[] { CompilerType.Fast, CompilerType.System, CompilerType.Interpret, CompilerType.Hyperbee }
@@ -188,7 +213,7 @@ public class BlockAsyncEvaluationTests
     [DynamicData( nameof( CaseData ) )]
     public Task AsyncBlock_ShouldEvaluateLikeTheSameTreeWithoutAwaits( string name, CompilerType compiler )
     {
-        return EvaluationTrace.Verify( Cases[name], compiler );
+        return EvaluationTrace.Verify( Cases[name], compiler, !NotSupported.Contains( (name, compiler) ) );
     }
 }
 
@@ -256,13 +281,19 @@ public sealed class EvaluationTrace( bool isAsync, bool deferred )
     public static char At( ReadOnlySpan<char> text, int index ) => text[index];
     public static bool SameText( string left, string right ) => string.Equals( left, right, StringComparison.OrdinalIgnoreCase );
 
-    public static async Task Verify( Func<EvaluationTrace, Expression> build, CompilerType compiler )
+    public static async Task Verify( Func<EvaluationTrace, Expression> build, CompilerType compiler, bool isSupported = true )
     {
         var plain = new EvaluationTrace( false, false );
-        var expected = plain.Outcome( () => Task.FromResult( Lambda<Func<object>>( Convert( build( plain ), typeof( object ) ) ).Compile()() ) );
+        var expected = await RunPlain( CompilerType.System );
+
+        if ( !isSupported )
+        {
+            Assert.AreNotEqual( expected, await RunPlain( compiler ), "The compiler supports this now, so test it." );
+            return;
+        }
 
         foreach ( var deferred in new[] { false, true } )
-        foreach ( var optimize in new[] { true } )
+        foreach ( var optimize in new[] { true, false } )
         foreach ( var emit in new[] { true, false } )
         {
             var trace = new EvaluationTrace( true, deferred );
@@ -272,9 +303,12 @@ public sealed class EvaluationTrace( bool isAsync, bool deferred )
 
             for ( var count = 0; count < 2; count++ ) // a block starts fresh on each run
             {
-                Assert.AreEqual( await expected, await trace.Outcome( run ), $"deferred: {deferred}, optimize: {optimize}, emit: {emit}" );
+                Assert.AreEqual( expected, await trace.Outcome( run ), $"deferred: {deferred}, optimize: {optimize}, emit: {emit}" );
             }
         }
+
+        Task<string> RunPlain( CompilerType plainCompiler ) => plain.Outcome( () =>
+            Task.FromResult( Lambda<Func<object>>( Convert( build( plain ), typeof( object ) ) ).Compile( plainCompiler )() ) );
     }
 
     private async Task<string> Outcome( Func<Task<object>> run )

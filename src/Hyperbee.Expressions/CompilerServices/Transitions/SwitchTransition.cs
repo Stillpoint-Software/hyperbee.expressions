@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using System.Reflection;
 using static System.Linq.Expressions.Expression;
 
 namespace Hyperbee.Expressions.CompilerServices.Transitions;
@@ -7,6 +8,7 @@ internal class SwitchTransition : Transition
 {
     public StateNode DefaultNode { get; set; }
     public Expression SwitchValue { get; set; }
+    public MethodInfo Comparison { get; set; }
     internal List<SwitchCaseDefinition> CaseNodes = [];
 
     internal override StateNode FallThroughNode => DefaultNode;
@@ -36,9 +38,7 @@ internal class SwitchTransition : Transition
 
             var defaultBody = GotoOrFallThrough( stateOrder, DefaultNode, allowNull: true );
 
-            return defaultBody == null
-                ? Switch( SwitchValue, cases )
-                : Switch( SwitchValue, defaultBody, cases );
+            return Switch( SwitchValue, defaultBody, Comparison, cases );
         }
     }
 
