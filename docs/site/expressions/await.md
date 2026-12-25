@@ -87,4 +87,8 @@ The `Type` property returns the result type of the awaitable:
 
 - `Await` must be used inside an `AsyncBlockExpression`. Using it elsewhere causes a compile-time error.
 - The enclosing `BlockAsync` wraps all awaited continuations in the generated state machine.
+- An expression with an `Await` in it evaluates its operands in the same order as one without. In
+  `f() + await x`, `f` is called first.
+- `AndAlso`, `OrElse` and `Coalesce` do not evaluate an `Await` on their right side when the left
+  side settles the result.
 - See [Async Block](async-block.md) for the enclosing block type.

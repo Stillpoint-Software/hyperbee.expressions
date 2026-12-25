@@ -135,6 +135,30 @@ internal sealed class HoistingVisitor : ExpressionVisitor
             : node;
     }
 
+    protected override Expression VisitBinary( BinaryExpression node )
+    {
+        // The interpreter writes to a copy when it assigns a member of a struct that is in a
+        // field, so change a local copy and store that.
+
+        if ( node.NodeType != ExpressionType.Assign
+            || node.Left is not MemberExpression { Expression: ParameterExpression { Type.IsValueType: true } variable } member
+            || VisitParameter( variable ) is not MemberExpression field )
+        {
+            return base.VisitBinary( node );
+        }
+
+        var value = Variable( node.Type, "value" );
+        var copy = Variable( variable.Type, "copy" );
+
+        return Block(
+            [value, copy],
+            Assign( value, Visit( node.Right )! ),
+            Assign( copy, field ),
+            Assign( member.Update( copy ), value ),
+            Assign( field, copy ),
+            value );
+    }
+
     protected override Expression VisitRuntimeVariables( RuntimeVariablesExpression node )
     {
         return HoistedRuntimeVariables.Replace( node, VisitParameter );
