@@ -9,13 +9,15 @@ namespace Hyperbee.Expressions.CompilerServices;
 // would lose the variable, so it has to be compiled as part of the enclosing expression,
 // where the compiler can share the variable through its own closure mechanism.
 //
-// Scopes are not tracked. The question is only whether isolated compilation loses a
-// variable, and a declaration anywhere inside the expression binds it.
+// Scopes are tracked, because the same variable object may be declared by a block inside the
+// expression and still be used outside of that block, where it is the enclosing one.
 
 internal sealed class FreeVariableScanner : ExpressionVisitor
 {
-    private readonly HashSet<ParameterExpression> _bound = [];
-    private readonly HashSet<ParameterExpression> _referenced = [];
+    // How many of the scopes that the visitor is in declare a variable
+
+    private readonly Dictionary<ParameterExpression, int> _bound = [];
+    private readonly HashSet<ParameterExpression> _free = [];
     private readonly HashSet<ParameterExpression> _assigned = [];
 
     public static bool HasFreeVariables( LambdaExpression lambda )
@@ -24,13 +26,7 @@ internal sealed class FreeVariableScanner : ExpressionVisitor
 
         scanner.Visit( lambda );
 
-        foreach ( var variable in scanner._referenced )
-        {
-            if ( !scanner._bound.Contains( variable ) )
-                return true;
-        }
-
-        return false;
+        return scanner._free.Count > 0;
     }
 
     /// <summary>
@@ -51,34 +47,21 @@ internal sealed class FreeVariableScanner : ExpressionVisitor
             scanner.Visit( expressions[index] );
         }
 
-        var free = new HashSet<ParameterExpression>();
-
-        foreach ( var variable in scanner._referenced )
-        {
-            if ( !scanner._bound.Contains( variable ) )
-                free.Add( variable );
-        }
-
-        assigned = [];
-
-        foreach ( var variable in scanner._assigned )
-        {
-            if ( free.Contains( variable ) )
-                assigned.Add( variable );
-        }
-
-        return free;
+        assigned = scanner._assigned;
+        return scanner._free;
     }
 
     protected override Expression VisitParameter( ParameterExpression node )
     {
-        _referenced.Add( node );
+        if ( !_bound.ContainsKey( node ) )
+            _free.Add( node );
+
         return node;
     }
 
     protected override Expression VisitBinary( BinaryExpression node )
     {
-        if ( node.Left is ParameterExpression target && IsAssignment( node.NodeType ) )
+        if ( node.Left is ParameterExpression target && IsAssignment( node.NodeType ) && !_bound.ContainsKey( target ) )
             _assigned.Add( target );
 
         return base.VisitBinary( node );
@@ -86,7 +69,7 @@ internal sealed class FreeVariableScanner : ExpressionVisitor
 
     protected override Expression VisitUnary( UnaryExpression node )
     {
-        if ( node.Operand is ParameterExpression target && IsAssignment( node.NodeType ) )
+        if ( node.Operand is ParameterExpression target && IsAssignment( node.NodeType ) && !_bound.ContainsKey( target ) )
             _assigned.Add( target );
 
         return base.VisitUnary( node );
@@ -95,36 +78,61 @@ internal sealed class FreeVariableScanner : ExpressionVisitor
     protected override Expression VisitLambda<T>( Expression<T> node )
     {
         Bind( node.Parameters );
-        return base.VisitLambda( node );
+        base.VisitLambda( node );
+        Unbind( node.Parameters );
+
+        return node;
     }
 
     protected override Expression VisitBlock( BlockExpression node )
     {
         Bind( node.Variables );
-        return base.VisitBlock( node );
+        base.VisitBlock( node );
+        Unbind( node.Variables );
+
+        return node;
     }
 
     protected override CatchBlock VisitCatchBlock( CatchBlock node )
     {
-        if ( node.Variable != null )
-            _bound.Add( node.Variable );
+        if ( node.Variable == null )
+            return base.VisitCatchBlock( node );
 
-        return base.VisitCatchBlock( node );
+        Bind( [node.Variable] );
+        base.VisitCatchBlock( node );
+        Unbind( [node.Variable] );
+
+        return node;
     }
 
     protected override Expression VisitExtension( Expression node )
     {
-        if ( node is ICoroutineBoundary boundary )
-            Bind( boundary.Variables );
+        if ( node is not ICoroutineBoundary boundary )
+            return base.VisitExtension( node );
 
-        return base.VisitExtension( node );
+        Bind( boundary.Variables );
+        base.VisitExtension( node );
+        Unbind( boundary.Variables );
+
+        return node;
     }
 
     private void Bind( IReadOnlyList<ParameterExpression> variables )
     {
         for ( var index = 0; index < variables.Count; index++ )
         {
-            _bound.Add( variables[index] );
+            _bound[variables[index]] = _bound.TryGetValue( variables[index], out var count ) ? count + 1 : 1;
+        }
+    }
+
+    private void Unbind( IReadOnlyList<ParameterExpression> variables )
+    {
+        for ( var index = 0; index < variables.Count; index++ )
+        {
+            var variable = variables[index];
+
+            if ( --_bound[variable] == 0 )
+                _bound.Remove( variable );
         }
     }
 

@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Hyperbee.Expressions.Tests.TestSupport;
 using static System.Linq.Expressions.Expression;
 
@@ -9,7 +10,7 @@ namespace Hyperbee.Expressions.Tests;
 /// <summary>
 /// An await must not change what a tree means. Each case builds the same tree twice: once with
 /// awaits in an async block, and once with plain calls in a lambda that the System compiler
-/// compiles. Both have to give the same value or exception, and run the same steps in order.
+/// compiles. An enumerable block that yields in place of the awaits is checked too. All have to give the same value or exception, and run the same steps in order.
 /// </summary>
 [TestClass]
 public class BlockAsyncEvaluationTests
@@ -61,7 +62,7 @@ public class BlockAsyncEvaluationTests
                 Loop( IfThenElse( AndAlso( LessThan( x, Constant( 3 ) ), t.Await( "a", true ) ), PreIncrementAssign( x ), Break( done ) ), done ),
                 x );
         } ),
-        ["And_GuardsNullTask"] = t => t.NullTask( task => AndAlso( NotEqual( task, Constant( null ) ), GreaterThan( t.AwaitTask( task ), Constant( 1 ) ) ) ),
+        ["And_GuardsNullTask"] = t => Block( t.Await( "a", 1 ), t.NullTask( task => AndAlso( NotEqual( task, Constant( null ) ), GreaterThan( t.AwaitTask( task ), Constant( 1 ) ) ) ) ),
         ["And_CustomType_SkipsRight"] = t => AndAlso( t.Run( "a", new EvaluationFlag( false ) ), t.Await( "b", new EvaluationFlag( true ) ) ),
         ["And_CustomType_RunsRight"] = t => AndAlso( t.Run( "a", new EvaluationFlag( true ) ), t.Await( "b", new EvaluationFlag( true ) ) ),
         ["Or_CustomType_SkipsRight"] = t => OrElse( t.Run( "a", new EvaluationFlag( true ) ), t.Await( "b", new EvaluationFlag( false ) ) ),
@@ -151,6 +152,14 @@ public class BlockAsyncEvaluationTests
                 TryCatch( Block( t.Await( "a", 1 ), t.Fail() ), Catch( ex, Block( t.AwaitOf( "b", Property( ex, "Message" ) ), Constant( 1 ) ) ) ),
                 Property( ex, "Message" ) );
         },
+        ["Variable_DeclaredAgain_InNestedAsyncBlock"] = t => t.WithVariable( x => Block(
+            Assign( x, Constant( 1 ) ),
+            t.Nested( Block( Block( [x], Assign( x, Constant( 5 ) ), t.AwaitOf( "a", x ) ), PreIncrementAssign( x ) ) ),
+            t.AwaitOf( "b", x ) ) ),
+        ["Variable_DeclaredAgain_ThenReadFromNestedAsyncBlock"] = t => t.WithVariable( x => Block(
+            Assign( x, t.Await( "a", 1 ) ),
+            t.Nested( Block( Block( [x], Assign( x, Constant( 5 ) ), t.RunOf( "b", x ) ), t.RunOf( "c", x ) ) ) ) ),
+        ["Variable_ChangedByLambda"] = t => t.WithVariable( x => Add( Add( x, Invoke( Lambda( Assign( x, Constant( 5 ) ) ) ) ), t.AwaitOf( "a", x ) ) ),
         ["Variable_SharedByTwoBlocks"] = t =>
         {
             var x = Variable( typeof( int ), "x" );
@@ -188,8 +197,7 @@ public class BlockAsyncEvaluationTests
     private static readonly HashSet<(string, CompilerType)> NotSupported =
     [
         ("Call_ByRefElement", CompilerType.Fast),
-        ("Call_SpanArgument", CompilerType.Interpret),
-        ("MemberInit_Order", CompilerType.Interpret)
+        ("Call_SpanArgument", CompilerType.Interpret)
     ];
 
     // Each pair of yes, no and null
@@ -211,16 +219,27 @@ public class BlockAsyncEvaluationTests
 
     [TestMethod]
     [DynamicData( nameof( CaseData ) )]
-    public Task AsyncBlock_ShouldEvaluateLikeTheSameTreeWithoutAwaits( string name, CompilerType compiler )
+    public Task Block_ShouldEvaluateLikeTheSameTreeWithoutAwaits( string name, CompilerType compiler )
     {
         return EvaluationTrace.Verify( Cases[name], compiler, !NotSupported.Contains( (name, compiler) ) );
     }
 }
 
 /// <summary>
-/// Builds a tree whose steps are recorded, with awaits or with plain calls in their place.
+/// How the steps that can wait are built: as plain calls, as awaits, or with a yield after each.
 /// </summary>
-public sealed class EvaluationTrace( bool isAsync, bool deferred )
+public enum EvaluationMode
+{
+    Plain,
+    Await,
+    AwaitDeferred,
+    Yield
+}
+
+/// <summary>
+/// Builds a tree whose steps are recorded.
+/// </summary>
+public sealed class EvaluationTrace( EvaluationMode mode )
 {
     private readonly List<string> _log = [];
 
@@ -233,11 +252,35 @@ public sealed class EvaluationTrace( bool isAsync, bool deferred )
 
     public Expression Await<T>( string step, T value ) => AwaitOf( step, Constant( value, typeof( T ) ) );
 
-    public Expression AwaitOf( string step, Expression value ) => isAsync
-        ? ExpressionExtensions.Await( Call( Constant( this ), nameof( RecordAsync ), [value.Type], Constant( step ), value ) )
-        : RunOf( step, value );
+    public Expression AwaitOf( string step, Expression value )
+    {
+        switch ( mode )
+        {
+            case EvaluationMode.Plain:
+                return RunOf( step, value );
 
-    public Expression AwaitTask( Expression task ) => isAsync ? ExpressionExtensions.Await( task ) : Property( task, "Result" );
+            case EvaluationMode.Yield: // the step is recorded by whoever reads the block's values
+                var current = Variable( value.Type, "current" );
+                return Block( [current],
+                    Assign( current, value ),
+                    ExpressionExtensions.YieldReturn( Call( Method( nameof( Describe ) ), Constant( step ), Convert( current, typeof( object ) ) ) ),
+                    current );
+
+            default:
+                return ExpressionExtensions.Await( Call( Constant( this ), nameof( RecordAsync ), [value.Type], Constant( step ), value ) );
+        }
+    }
+
+    public Expression AwaitTask( Expression task ) => mode is EvaluationMode.Await or EvaluationMode.AwaitDeferred
+        ? ExpressionExtensions.Await( task )
+        : Property( task, "Result" );
+
+    /// <summary>
+    /// The value from an async block of its own, when the tree has awaits.
+    /// </summary>
+    public Expression Nested( Expression value ) => mode is EvaluationMode.Await or EvaluationMode.AwaitDeferred
+        ? ExpressionExtensions.Await( ExpressionExtensions.BlockAsync( value ) )
+        : value;
 
     public Expression Fail() => Throw( New( typeof( InvalidOperationException ).GetConstructor( [typeof( string )] )!, Constant( "failed" ) ), typeof( int ) );
 
@@ -262,7 +305,7 @@ public sealed class EvaluationTrace( bool isAsync, bool deferred )
 
     public T Record<T>( string step, T value )
     {
-        _log.Add( $"{step}={value}" );
+        _log.Add( Describe( step, value ) );
         return value;
     }
 
@@ -270,45 +313,84 @@ public sealed class EvaluationTrace( bool isAsync, bool deferred )
     {
         Record( step, value );
 
-        if ( deferred )
+        if ( mode == EvaluationMode.AwaitDeferred )
             await Task.Yield();
 
         return value;
     }
 
+    public static string Describe( string step, object value ) => $"{step}={value}";
     public static string JoinValues( object a, object b, object c ) => $"({a},{b},{c})";
     public static void Increase( ref int target, int value ) => target += value;
     public static char At( ReadOnlySpan<char> text, int index ) => text[index];
     public static bool SameText( string left, string right ) => string.Equals( left, right, StringComparison.OrdinalIgnoreCase );
 
+    /// <summary>
+    /// Tells if the compilers agree on what a tree without awaits does. They have faults of
+    /// their own, such as a switch with the same test value twice.
+    /// </summary>
+    public static async Task<bool> IsAgreed( Func<EvaluationTrace, Expression> build, CompilerType compiler )
+    {
+        var trace = new EvaluationTrace( EvaluationMode.Plain );
+        var expected = await trace.RunPlain( build, CompilerType.System );
+
+        return expected == await trace.RunPlain( build, CompilerType.Hyperbee ) && expected == await trace.RunPlain( build, compiler );
+    }
+
     public static async Task Verify( Func<EvaluationTrace, Expression> build, CompilerType compiler, bool isSupported = true )
     {
-        var plain = new EvaluationTrace( false, false );
-        var expected = await RunPlain( CompilerType.System );
+        var plain = new EvaluationTrace( EvaluationMode.Plain );
+        var expected = await plain.RunPlain( build, CompilerType.System );
 
         if ( !isSupported )
         {
-            Assert.AreNotEqual( expected, await RunPlain( compiler ), "The compiler supports this now, so test it." );
+            Assert.AreNotEqual( expected, await plain.RunPlain( build, compiler ), "The compiler supports this now, so test it." );
             return;
         }
 
-        foreach ( var deferred in new[] { false, true } )
+        foreach ( var mode in new[] { EvaluationMode.Await, EvaluationMode.AwaitDeferred, EvaluationMode.Yield } )
         foreach ( var optimize in new[] { true, false } )
         foreach ( var emit in new[] { true, false } )
         {
-            var trace = new EvaluationTrace( true, deferred );
+            var trace = new EvaluationTrace( mode );
             var options = new ExpressionRuntimeOptions { Optimize = optimize, EmitMoveNextIntoType = emit };
-            var block = ExpressionExtensions.BlockAsync( new Expression[] { Convert( build( trace ), typeof( object ) ) }, options );
-            var run = Lambda<Func<Task<object>>>( block ).Compile( compiler );
+            var run = trace.Compile( build( trace ), compiler, options );
 
             for ( var count = 0; count < 2; count++ ) // a block starts fresh on each run
             {
-                Assert.AreEqual( expected, await trace.Outcome( run ), $"deferred: {deferred}, optimize: {optimize}, emit: {emit}" );
+                Assert.AreEqual( expected, await trace.Outcome( run ), $"mode: {mode}, optimize: {optimize}, emit: {emit}" );
             }
         }
+    }
 
-        Task<string> RunPlain( CompilerType plainCompiler ) => plain.Outcome( () =>
-            Task.FromResult( Lambda<Func<object>>( Convert( build( plain ), typeof( object ) ) ).Compile( plainCompiler )() ) );
+    private Task<string> RunPlain( Func<EvaluationTrace, Expression> build, CompilerType compiler ) => Outcome( () =>
+        Task.FromResult( Lambda<Func<object>>( Convert( build( this ), typeof( object ) ) ).Compile( compiler )() ) );
+
+    private Func<Task<object>> Compile( Expression tree, CompilerType compiler, ExpressionRuntimeOptions options )
+    {
+        if ( mode != EvaluationMode.Yield )
+        {
+            var asyncBlock = ExpressionExtensions.BlockAsync( new Expression[] { Convert( tree, typeof( object ) ) }, options );
+            return Lambda<Func<Task<object>>>( asyncBlock ).Compile( compiler );
+        }
+
+        var result = new StrongBox<object>();
+
+        var block = ExpressionExtensions.BlockEnumerable( new Expression[]
+        {
+            Assign( Field( Constant( result ), "Value" ), Convert( tree, typeof( object ) ) ),
+            ExpressionExtensions.YieldBreak()
+        }, options );
+
+        var values = Lambda<Func<IEnumerable<string>>>( block ).Compile( compiler );
+
+        return () =>
+        {
+            foreach ( var step in values() )
+                _log.Add( step );
+
+            return Task.FromResult( result.Value );
+        };
     }
 
     private async Task<string> Outcome( Func<Task<object>> run )

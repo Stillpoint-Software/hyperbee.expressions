@@ -117,10 +117,12 @@ internal sealed class OperandRewriter : ExpressionVisitor
         var created = Variable( node.Type, "created" );
         var body = new List<Expression> { Assign( created, node.NewExpression ) };
 
-        AddBindings( body, created, node.Bindings );
+        var variables = new List<ParameterExpression> { created };
+
+        AddBindings( variables, body, created, node.Bindings );
         body.Add( created );
 
-        return Visit( Block( node.Type, [created], body ) );
+        return Visit( Block( node.Type, variables, body ) );
     }
 
     protected override Expression VisitListInit( ListInitExpression node )
@@ -134,7 +136,7 @@ internal sealed class OperandRewriter : ExpressionVisitor
         return Visit( Block( node.Type, [created], body ) );
     }
 
-    private static void AddBindings( List<Expression> body, Expression target, IEnumerable<MemberBinding> bindings )
+    private static void AddBindings( List<ParameterExpression> variables, List<Expression> body, Expression target, IEnumerable<MemberBinding> bindings )
     {
         foreach ( var binding in bindings )
         {
@@ -150,8 +152,21 @@ internal sealed class OperandRewriter : ExpressionVisitor
                     body.AddRange( list.Initializers.Select( item => Expression.Call( member, item.AddMethod, item.Arguments ) ) );
                     break;
 
+                case MemberMemberBinding members when member.Type.IsValueType:
+
+                    // Not every compiler can write to a struct inside another object, so change
+                    // a copy and store that
+
+                    var copy = Variable( member.Type, "member" );
+
+                    variables.Add( copy );
+                    body.Add( Assign( copy, member ) );
+                    AddBindings( variables, body, copy, members.Bindings );
+                    body.Add( Assign( member, copy ) );
+                    break;
+
                 case MemberMemberBinding members:
-                    AddBindings( body, member, members.Bindings );
+                    AddBindings( variables, body, member, members.Bindings );
                     break;
             }
         }
