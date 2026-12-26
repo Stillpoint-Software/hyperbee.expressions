@@ -283,6 +283,7 @@ public static class CoroutineClosureRewriter
     {
         private readonly HashSet<ParameterExpression> _candidates = [];
         private readonly Dictionary<ParameterExpression, int> _declarations = [];
+        private readonly HashSet<ParameterExpression> _declaredByExtensions = [];
 
         public static HashSet<ParameterExpression> Find( LambdaExpression lambda )
         {
@@ -296,10 +297,12 @@ public static class CoroutineClosureRewriter
             scanner.Visit( lambda.Body );
 
             // Only a variable with a single declaration site can be replaced by a cell
-            // without changing which scope the declaration belongs to.
+            // without changing which scope the declaration belongs to. An extension takes
+            // only a variable where it declares one, so what it declares is left alone too.
 
             scanner._candidates.RemoveWhere(
-                variable => !scanner._declarations.TryGetValue( variable, out var count ) || count != 1 );
+                variable => !scanner._declarations.TryGetValue( variable, out var count ) || count != 1
+                    || scanner._declaredByExtensions.Contains( variable ) );
 
             return scanner._candidates;
         }
@@ -344,6 +347,10 @@ public static class CoroutineClosureRewriter
                 Declare( boundary.Variables );
                 Collect( boundary.Variables, boundary.Expressions );
             }
+            else if ( node.CanReduce )
+            {
+                ExtensionDeclarationScanner.Find( node, _declaredByExtensions );
+            }
 
             return base.VisitExtension( node );
         }
@@ -356,6 +363,68 @@ public static class CoroutineClosureRewriter
             {
                 _candidates.Add( variable );
             }
+        }
+    }
+
+    // Finds the variables that an extension declares itself. They show only in its reduced
+    // form, which also holds the expressions the extension was given. Those are not searched.
+
+    private sealed class ExtensionDeclarationScanner( HashSet<Expression> given, HashSet<ParameterExpression> declared ) : ExpressionVisitor
+    {
+        public static void Find( Expression extension, HashSet<ParameterExpression> declared )
+        {
+            var given = new HashSet<Expression>();
+
+            new ChildCollector( given ).VisitChildrenOf( extension );
+            new ExtensionDeclarationScanner( given, declared ).Visit( extension.Reduce() );
+        }
+
+        public override Expression Visit( Expression node )
+        {
+            return node == null || given.Contains( node ) ? node : base.Visit( node );
+        }
+
+        protected override Expression VisitBlock( BlockExpression node )
+        {
+            declared.UnionWith( node.Variables );
+            return base.VisitBlock( node );
+        }
+
+        protected override CatchBlock VisitCatchBlock( CatchBlock node )
+        {
+            if ( node.Variable != null )
+                declared.Add( node.Variable );
+
+            return base.VisitCatchBlock( node );
+        }
+
+        protected override Expression VisitLambda<T>( Expression<T> node )
+        {
+            declared.UnionWith( node.Parameters );
+            return base.VisitLambda( node );
+        }
+
+        protected override Expression VisitExtension( Expression node )
+        {
+            if ( node is ICoroutineBoundary boundary )
+                declared.UnionWith( boundary.Variables );
+            else if ( node.CanReduce )
+                return Visit( node.Reduce() );
+
+            return base.VisitExtension( node );
+        }
+    }
+
+    private sealed class ChildCollector( HashSet<Expression> children ) : ExpressionVisitor
+    {
+        public void VisitChildrenOf( Expression extension ) => base.VisitExtension( extension );
+
+        public override Expression Visit( Expression node )
+        {
+            if ( node != null )
+                children.Add( node );
+
+            return node;
         }
     }
 }

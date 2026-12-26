@@ -337,9 +337,10 @@ internal sealed class JumpRewriter : ExpressionVisitor
             if ( IsCoroutine( node ) || !isRelevant( node ) )
                 return node;
 
-            return node is AwaitExpression or YieldExpression || !node.CanReduce
-                ? base.VisitExtension( node )
-                : Visit( node.Reduce() );
+            if ( !ExtensionReducer.CanReduce( node ) )
+                return base.VisitExtension( node );
+
+            return Visit( PassVariableRewriter.Reduce( node ) );
         }
 
         protected override Expression VisitLambda<T>( Expression<T> node ) => node;

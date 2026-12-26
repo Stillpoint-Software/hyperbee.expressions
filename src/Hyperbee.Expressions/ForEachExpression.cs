@@ -79,10 +79,14 @@ public class ForEachExpression : Expression
         var enumerator = Variable( typeof( IEnumerator ), "enumerator" );
         var disposable = Variable( typeof( IDisposable ), "disposable" );
 
+        // The element is declared inside the loop, so that each pass has a variable of its own,
+        // as in C#. A lambda made in one pass keeps the element of that pass.
+
         var loop = Loop(
             IfThenElse(
                 Call( enumerator, MoveNextMethod! ),
                 Block(
+                    [Element],
                     Assign( Element, Convert( Call( enumerator, GetCurrentMethod! ), Element.Type ) ),
                     Body
                 ),
@@ -103,7 +107,7 @@ public class ForEachExpression : Expression
         );
 
         return Block(
-            [enumerator, disposable, Element],
+            [enumerator, disposable],
             Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
             TryFinally( loop, dispose )
         );

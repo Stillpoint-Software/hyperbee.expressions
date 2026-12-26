@@ -159,7 +159,7 @@ internal sealed class VariableResolver : ExpressionVisitor
         if ( node is AsyncBlockExpression asyncBlockExpression )
             asyncBlockExpression.ScopedVariables = _scopedVariables;
 
-        return base.VisitExtension( node );
+        return ExtensionReducer.CanReduce( node ) ? Visit( node.Reduce() ) : base.VisitExtension( node );
     }
 
     protected override Expression VisitLabel( LabelExpression node )
