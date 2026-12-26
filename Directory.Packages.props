@@ -18,7 +18,7 @@
     <!-- netstandard2.1 support only; see Internal/NetstandardShims.cs and the csproj conditions. -->
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
-    <PackageVersion Include="DotNext.Metaprogramming" Version="6.17.2" />
+    <PackageVersion Include="DotNext.Metaprogramming" Version="6.18.1" />
     <PackageVersion Include="FastExpressionCompiler" Version="6.0.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1">
       <PrivateAssets>all</PrivateAssets>
