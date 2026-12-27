@@ -140,19 +140,27 @@ internal sealed class HoistingVisitor : ExpressionVisitor
         // The interpreter writes to a copy when it assigns a member of a struct that is in a
         // field, so change a local copy and store that.
 
-        if ( node.NodeType != ExpressionType.Assign
-            || node.Left is not MemberExpression { Expression: ParameterExpression { Type.IsValueType: true } variable } member
-            || VisitParameter( variable ) is not MemberExpression field )
-        {
-            return base.VisitBinary( node );
-        }
+        return IsStructMemberAssignment( node, out var member ) && Visit( member.Expression ) is MemberExpression field
+            ? AssignStructMember( node.Type, member, field, Visit( node.Right ) )
+            : base.VisitBinary( node );
+    }
 
-        var value = Variable( node.Type, "value" );
-        var copy = Variable( variable.Type, "copy" );
+    internal static bool IsStructMemberAssignment( BinaryExpression node, out MemberExpression member )
+    {
+        member = node.Left as MemberExpression;
+
+        return node.NodeType == ExpressionType.Assign
+            && member is { Expression: ParameterExpression { Type.IsValueType: true } };
+    }
+
+    internal static Expression AssignStructMember( Type type, MemberExpression member, Expression field, Expression right )
+    {
+        var value = Variable( type, "value" );
+        var copy = Variable( field.Type, "copy" );
 
         return Block(
             [value, copy],
-            Assign( value, Visit( node.Right )! ),
+            Assign( value, right ),
             Assign( copy, field ),
             Assign( member.Update( copy ), value ),
             Assign( field, copy ),
@@ -216,7 +224,7 @@ internal sealed class HoistingVisitor : ExpressionVisitor
         };
 
         if ( variables == null )
-            return base.VisitExtension( node );
+            return ExtensionReducer.CanReduce( node ) ? Visit( node.Reduce() ) : base.VisitExtension( node );
 
         var count = Shadow( variables );
 

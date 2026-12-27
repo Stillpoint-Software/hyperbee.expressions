@@ -92,48 +92,18 @@ public class ForExpression : Expression
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        var newVariables = VisitCollection( visitor, Variables.ToArray() );
+        ParameterExpression[] variables = [.. Variables];
+        var newVariables = visitor.VisitAndConvert( Array.AsReadOnly( variables ), nameof( VisitChildren ) );
         var newInitialization = visitor.Visit( Initialization );
         var newTest = visitor.Visit( Test );
         var newIteration = visitor.Visit( Iteration );
         var newBody = visitor.Visit( Body );
 
-        if ( newVariables == Variables && newInitialization == Initialization && newTest == Test && newIteration == Iteration && newBody == Body )
+        if ( newVariables.SequenceEqual( variables ) && newInitialization == Initialization && newTest == Test && newIteration == Iteration && newBody == Body )
             return this;
 
         return new ForExpression( newVariables, newInitialization, newTest, newIteration, newBody, BreakLabel, ContinueLabel );
 
-    }
-
-    private static IEnumerable<T> VisitCollection<T>( ExpressionVisitor visitor, T[] nodes ) where T : Expression
-    {
-        T[] newNodes = null;
-
-        for ( int i = 0, n = nodes.Length; i < n; i++ )
-        {
-            var node = visitor.Visit( nodes[i] );
-
-            if ( newNodes != null )
-            {
-                newNodes[i] = (T) node;
-            }
-            else if ( !ReferenceEquals( node, nodes[i] ) )
-            {
-                newNodes = new T[n];
-                for ( int j = 0; j < i; j++ )
-                {
-                    newNodes[j] = nodes[j];
-                }
-                newNodes[i] = (T) node;
-            }
-        }
-
-        if ( newNodes == null )
-        {
-            return nodes;
-        }
-
-        return newNodes;
     }
 }
 

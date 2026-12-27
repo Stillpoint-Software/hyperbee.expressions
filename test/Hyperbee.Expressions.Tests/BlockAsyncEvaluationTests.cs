@@ -320,27 +320,26 @@ public sealed class EvaluationTrace( EvaluationMode mode )
     }
 
     public static string Describe( string step, object value ) => $"{step}={value}";
+    public static string RunAll( List<Func<int>> functions ) => string.Join( ",", functions.Select( function => function() ) );
     public static string JoinValues( object a, object b, object c ) => $"({a},{b},{c})";
     public static void Increase( ref int target, int value ) => target += value;
     public static char At( ReadOnlySpan<char> text, int index ) => text[index];
     public static bool SameText( string left, string right ) => string.Equals( left, right, StringComparison.OrdinalIgnoreCase );
 
     /// <summary>
-    /// Tells if the compilers agree on what a tree without awaits does. They have faults of
-    /// their own, such as a switch with the same test value twice.
+    /// Tells if a compiler gets a tree without awaits right. Some have faults of their own, such
+    /// as with a variable that is declared again inside its scope.
     /// </summary>
-    public static async Task<bool> IsAgreed( Func<EvaluationTrace, Expression> build, CompilerType compiler )
+    public static async Task<bool> IsAgreed( Func<EvaluationTrace, Expression> build, CompilerType compiler, CompilerType reference )
     {
         var trace = new EvaluationTrace( EvaluationMode.Plain );
-        var expected = await trace.RunPlain( build, CompilerType.System );
-
-        return expected == await trace.RunPlain( build, CompilerType.Hyperbee ) && expected == await trace.RunPlain( build, compiler );
+        return await trace.Expected( build, reference ) == await trace.RunPlain( build, compiler );
     }
 
-    public static async Task Verify( Func<EvaluationTrace, Expression> build, CompilerType compiler, bool isSupported = true )
+    public static async Task Verify( Func<EvaluationTrace, Expression> build, CompilerType compiler, bool isSupported = true, CompilerType reference = CompilerType.System )
     {
         var plain = new EvaluationTrace( EvaluationMode.Plain );
-        var expected = await plain.RunPlain( build, CompilerType.System );
+        var expected = await plain.Expected( build, reference );
 
         if ( !isSupported )
         {
@@ -362,6 +361,12 @@ public sealed class EvaluationTrace( EvaluationMode mode )
             }
         }
     }
+
+    // System and Interpret read the wrong variable when one is declared again inside its scope and
+    // a lambda uses it, so each declaration gets a variable of its own.
+
+    private Task<string> Expected( Func<EvaluationTrace, Expression> build, CompilerType reference ) =>
+        RunPlain( trace => new UniqueVariables().Visit( build( trace ) ), reference );
 
     private Task<string> RunPlain( Func<EvaluationTrace, Expression> build, CompilerType compiler ) => Outcome( () =>
         Task.FromResult( Lambda<Func<object>>( Convert( build( this ), typeof( object ) ) ).Compile( compiler )() ) );
@@ -409,6 +414,53 @@ public sealed class EvaluationTrace( EvaluationMode mode )
 
         return $"{string.Join( " ", _log )} -> {result}";
     }
+}
+
+/// <summary>
+/// Gives each declaration a variable of its own.
+/// </summary>
+internal sealed class UniqueVariables : ExpressionVisitor
+{
+    private Dictionary<ParameterExpression, ParameterExpression> _names = [];
+
+    protected override Expression VisitParameter( ParameterExpression node ) => _names.GetValueOrDefault( node, node );
+
+    protected override Expression VisitExtension( Expression node ) => Visit( node.Reduce() );
+
+    protected override Expression VisitBlock( BlockExpression node ) =>
+        Declare( node.Variables, variables => Block( node.Type, variables, Visit( node.Expressions ) ) );
+
+    protected override Expression VisitLambda<T>( Expression<T> node ) =>
+        Declare( node.Parameters, parameters => Lambda<T>( Visit( node.Body ), parameters ) );
+
+    protected override CatchBlock VisitCatchBlock( CatchBlock node ) => node.Variable == null
+        ? base.VisitCatchBlock( node )
+        : Declare( [node.Variable], variables => node.Update( variables[0], Visit( node.Filter ), Visit( node.Body ) ) );
+
+    private T Declare<T>( IReadOnlyList<ParameterExpression> variables, Func<ParameterExpression[], T> create )
+    {
+        var outer = _names;
+        var unique = variables.Select( variable => variable.IsByRef
+            ? Parameter( variable.Type.MakeByRefType(), variable.Name )
+            : Parameter( variable.Type, variable.Name ) ).ToArray();
+
+        _names = new Dictionary<ParameterExpression, ParameterExpression>( outer );
+
+        for ( var index = 0; index < unique.Length; index++ )
+            _names[variables[index]] = unique[index];
+
+        var result = create( unique );
+        _names = outer;
+
+        return result;
+    }
+}
+
+public sealed class EvaluationResource( EvaluationTrace trace, string step, int value ) : IDisposable
+{
+    public readonly int Value = value;
+
+    public void Dispose() => trace.Record( $"{step} disposed", Value );
 }
 
 public sealed class EvaluationItem

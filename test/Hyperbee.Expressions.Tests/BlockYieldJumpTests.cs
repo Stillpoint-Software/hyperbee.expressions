@@ -20,6 +20,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void Goto_ShouldRunEveryFinally( CompilerType compiler )
     {
@@ -42,6 +43,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void Goto_ShouldRunFinally_WhenItLeavesACatch( CompilerType compiler )
     {
@@ -60,6 +62,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BreakAndContinue_ShouldRunFinally( CompilerType compiler )
     {
@@ -81,6 +84,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBreak_ShouldRunEveryFinally( CompilerType compiler )
     {
@@ -98,6 +102,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBreak_ShouldRunFinally_BeforeAnythingIsYielded( CompilerType compiler )
     {
@@ -109,6 +114,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBreak_ShouldRunFinally_WhenItLeavesACatch( CompilerType compiler )
     {
@@ -123,6 +129,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBreak_ShouldDispose_InAUsingAndAForEach( CompilerType compiler )
     {
@@ -139,6 +146,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void MoveNext_ShouldStayAtTheEnd_AfterAYieldBreak( CompilerType compiler )
     {
@@ -155,6 +163,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void MoveNext_ShouldStayAtTheEnd_HoweverTheSequenceEnded( CompilerType compiler )
     {
@@ -178,6 +187,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void Dispose_ShouldRunEveryFinallyOnce_WhenTheCallerStopsWhereAJumpWouldFollow( CompilerType compiler )
     {
@@ -200,6 +210,7 @@ public class BlockYieldJumpTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void Dispose_ShouldNotRunAFinallyAgain_AfterAJumpLeftIt( CompilerType compiler )
     {

@@ -11,6 +11,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithIfThen( CompilerType compiler )
     {
@@ -35,6 +36,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithIfThenElse( CompilerType compiler )
     {
@@ -60,6 +62,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithIfThenElseBreaks( CompilerType compiler )
     {
@@ -90,6 +93,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithIfThen_TrueBreak( CompilerType compiler )
     {
@@ -115,6 +119,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithIfThen_FalseBreak( CompilerType compiler )
     {
@@ -141,6 +146,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithConditionalAssignment( CompilerType compiler )
     {
@@ -174,6 +180,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithConditionalInTest( CompilerType compiler )
     {
@@ -201,6 +208,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithAwaitBeforeAndAfterConditional( CompilerType compiler )
     {
@@ -224,6 +232,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithFalseCondition( CompilerType compiler )
     {
@@ -248,6 +257,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithComplexConditionalLogic( CompilerType compiler )
     {
@@ -277,6 +287,7 @@ public class BlockYieldConditionalTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockYield_ShouldYieldSuccessfully_WithParameters( CompilerType compiler )
     {

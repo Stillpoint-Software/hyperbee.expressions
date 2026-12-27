@@ -10,6 +10,7 @@ public class WhileExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void WhileExpression_ShouldBreak_WhenConditionMet( CompilerType compiler )
     {
@@ -39,6 +40,7 @@ public class WhileExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void WhileExpression_ShouldBreak( CompilerType compiler )
     {
@@ -76,6 +78,7 @@ public class WhileExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void WhileExpression_ShouldIterateOverCollection_WithYields( CompilerType compiler )
     {

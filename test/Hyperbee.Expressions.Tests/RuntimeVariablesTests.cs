@@ -122,6 +122,7 @@ public class RuntimeVariablesTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task ClosureRewriter_ShouldKeepASharedVariable( CompilerType compiler )
     {
@@ -144,6 +145,7 @@ public class RuntimeVariablesTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task Async_ShouldRefuseAnIndexOutOfRange_AndAcceptNoVariables( CompilerType compiler )
     {

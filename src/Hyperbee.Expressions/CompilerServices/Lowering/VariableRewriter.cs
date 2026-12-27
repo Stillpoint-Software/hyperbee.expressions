@@ -23,10 +23,10 @@ internal sealed class VariableRewriter : ExpressionVisitor
 
     private readonly Dictionary<ParameterExpression, ParameterExpression> _replacements = [];
 
-    private VariableRewriter( IEnumerable<ParameterExpression> variables, Func<Expression, bool> isLowered, Func<ParameterExpression, bool> isEnclosing )
+    private VariableRewriter( HashSet<ParameterExpression> declared, Func<Expression, bool> isLowered, Func<ParameterExpression, bool> isEnclosing )
     {
         _matcher = new ExpressionMatcher( isLowered );
-        _declared = [.. variables];
+        _declared = declared;
         _isEnclosing = isEnclosing;
     }
 
@@ -43,7 +43,13 @@ internal sealed class VariableRewriter : ExpressionVisitor
         Func<Expression, bool> isLowered,
         Func<ParameterExpression, bool> isEnclosing )
     {
-        return Array.ConvertAll( expressions, new VariableRewriter( variables, isLowered, isEnclosing ).Visit );
+        // A variable that the block uses from around it counts as declared, so that a declaration
+        // of the same object inside the block does not take its place.
+
+        var declared = FreeVariableScanner.Find( variables, expressions, out _ );
+        declared.UnionWith( variables );
+
+        return Array.ConvertAll( expressions, new VariableRewriter( declared, isLowered, isEnclosing ).Visit );
     }
 
     public override Expression Visit( Expression node )
@@ -88,6 +94,7 @@ internal sealed class VariableRewriter : ExpressionVisitor
         {
             AsyncBlockExpression block => Declare( block.Variables, false, () => base.VisitExtension( node ) ),
             EnumerableBlockExpression block => Declare( block.Variables, false, () => base.VisitExtension( node ) ),
+            _ when ExtensionReducer.CanReduce( node ) => Visit( node.Reduce() ),
             _ => base.VisitExtension( node )
         };
     }

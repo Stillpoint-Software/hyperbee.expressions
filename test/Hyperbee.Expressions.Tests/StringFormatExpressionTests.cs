@@ -10,6 +10,7 @@ public class StringFormatExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void StringFormatExpression_Should_Return_Format_When_No_Arguments( CompilerType compiler )
     {
@@ -29,6 +30,7 @@ public class StringFormatExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void StringFormatExpression_Should_Format_String_With_Arguments( CompilerType compiler )
     {
@@ -62,6 +64,7 @@ public class StringFormatExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void StringFormatExpression_Should_Work_Within_Complex_Block( CompilerType compiler )
     {

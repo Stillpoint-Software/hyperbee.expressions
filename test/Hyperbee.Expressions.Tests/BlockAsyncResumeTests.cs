@@ -11,6 +11,7 @@ public class BlockAsyncResumeTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task AsyncBlock_ShouldKeepTheNextAwait_WhenItResumesBeforeTheFirstReturns( CompilerType compiler )
     {

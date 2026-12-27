@@ -13,6 +13,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_ShouldUseDefaultProvider_WhenNoOptionsProvided( CompilerType compiler )
     {
@@ -37,6 +38,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_ShouldUseCollectibleProvider_WhenProvidedInOptions( CompilerType compiler )
     {
@@ -70,6 +72,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_ShouldUseCustomProvider_WhenProvidedInOptions( CompilerType compiler )
     {
@@ -102,6 +105,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_WithVariables_ShouldUseCustomProvider( CompilerType compiler )
     {
@@ -144,6 +148,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_MultipleCalls_ShouldUseSameModuleBuilder( CompilerType compiler )
     {
@@ -184,6 +189,7 @@ public class AsyncBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public async Task BlockAsync_SourceHandler_ShouldCaptureStateMachineSource( CompilerType compiler )
     {

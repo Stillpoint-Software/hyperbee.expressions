@@ -11,6 +11,7 @@ public class DebugExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void DebugExpression_Should_Invoke_DebugDelegate_Unconditionally( CompilerType compiler )
     {
@@ -32,6 +33,7 @@ public class DebugExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void DebugExpression_Should_Invoke_DebugDelegate_Unconditionally1( CompilerType compiler )
     {
@@ -54,6 +56,7 @@ public class DebugExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void DebugExpression_Should_Invoke_DebugDelegate_When_Condition_Is_True( CompilerType compiler )
     {
@@ -76,6 +79,7 @@ public class DebugExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void DebugExpression_Should_Not_Invoke_DebugDelegate_When_Condition_Is_False( CompilerType compiler )
     {
@@ -114,6 +118,7 @@ public class DebugExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void DebugExpression_Should_Work_Within_Complex_Block( CompilerType compiler )
     {

@@ -12,6 +12,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldInTryBlock( CompilerType compiler )
     {
@@ -37,6 +38,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldCatchExceptionSuccessfully_WithYieldInCatchBlock( CompilerType compiler )
     {
@@ -69,6 +71,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldHandleExceptionSuccessfully_WithTryCatchFinally( CompilerType compiler )
     {
@@ -101,6 +104,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldInTryAndFinallyBlocks( CompilerType compiler )
     {
@@ -130,6 +134,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldInTryCatchAndFinallyBlocks( CompilerType compiler )
     {
@@ -165,6 +170,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldAfterThrow( CompilerType compiler )
     {
@@ -197,6 +203,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldCatchMultipleExceptionsInNestedTryBlocks( CompilerType compiler )
     {
@@ -235,6 +242,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithComplexNestedTryBlock( CompilerType compiler )
     {
@@ -293,6 +301,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldBindCatchVariable_WithYieldInTryBlock( CompilerType compiler )
     {
@@ -330,6 +339,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldNotCatchException_WhenCatchFilterDoesNotMatch( CompilerType compiler )
     {
@@ -368,6 +378,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldNotReExecutePrologue_WithYieldOnlyInsideTry( CompilerType compiler )
     {
@@ -402,6 +413,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldIterate_WithTryCatchInsideLoop( CompilerType compiler )
     {
@@ -445,6 +457,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldRethrowOriginal_WithBareRethrowInCatch( CompilerType compiler )
     {
@@ -475,6 +488,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldRethrowOriginal_WithBareRethrowAndNoCatchVariable( CompilerType compiler )
     {
@@ -503,6 +517,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldBeforeBareRethrow_InCatch( CompilerType compiler )
     {
@@ -545,6 +560,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldRunFinally_WhenHandlerBareRethrows( CompilerType compiler )
     {
@@ -587,6 +603,7 @@ public class BlockYieldTryCatchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldCatchBareRethrow_InEnclosingHandler( CompilerType compiler )
     {

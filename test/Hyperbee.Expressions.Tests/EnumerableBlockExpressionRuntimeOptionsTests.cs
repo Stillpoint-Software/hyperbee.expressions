@@ -13,6 +13,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_ShouldUseDefaultProvider_WhenNoOptionsProvided( CompilerType compiler )
     {
@@ -39,6 +40,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_ShouldUseCollectibleProvider_WhenProvidedInOptions( CompilerType compiler )
     {
@@ -74,6 +76,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_ShouldUseCustomProvider_WhenProvidedInOptions( CompilerType compiler )
     {
@@ -106,6 +109,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_WithVariables_ShouldUseCustomProvider( CompilerType compiler )
     {
@@ -145,6 +149,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_MultipleCalls_ShouldUseSameModuleBuilder( CompilerType compiler )
     {
@@ -185,6 +190,7 @@ public class EnumerableBlockExpressionRuntimeOptionsTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockEnumerable_WithConditional_ShouldUseCustomProvider( CompilerType compiler )
     {

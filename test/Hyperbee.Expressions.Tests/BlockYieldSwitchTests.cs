@@ -11,6 +11,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldInSwitchValue( CompilerType compiler )
     {
@@ -41,6 +42,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithAwaitInDefaultBody( CompilerType compiler )
     {
@@ -68,6 +70,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithAwaitInSwitchCaseBody( CompilerType compiler )
     {
@@ -98,6 +101,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldInSwitchValueAndCaseBody( CompilerType compiler )
     {
@@ -132,6 +136,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithNestedSwitchesAndYields( CompilerType compiler )
     {
@@ -168,6 +173,7 @@ public class BlockYieldSwitchTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldBeforeAndAfterSwitch( CompilerType compiler )
     {

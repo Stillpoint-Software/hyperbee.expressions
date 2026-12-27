@@ -13,6 +13,29 @@ public class MapExpressionTests
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
     [DataRow( CompilerType.Interpret )]
+    [DataRow( CompilerType.Hyperbee )]
+    public void Map_ShouldEvaluateTheCollectionOnce_WhenTheBodyUsesTheSource( CompilerType compiler )
+    {
+        var count = 0;
+        Func<List<int>> create = () =>
+        {
+            count++;
+            return [1, 2, 3];
+        };
+
+        var items = Invoke( Constant( create ) );
+        var body = Map( items, ( item, index, source ) => Add( item, Property( source, "Count" ) ) );
+
+        Lambda<Func<object>>( Convert( body, typeof( object ) ) ).Compile( compiler )();
+
+        Assert.AreEqual( 1, count );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
     public void MapExpressionTests_ShouldDoubleValues( CompilerType compiler )
     {
         // Arrange
@@ -39,6 +62,7 @@ public class MapExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void MapExpressionTests_ShouldAddIndexToValues( CompilerType compiler )
     {
@@ -63,6 +87,7 @@ public class MapExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void MapExpressionTests_ShouldMultipleValuesWithCount( CompilerType compiler )
     {

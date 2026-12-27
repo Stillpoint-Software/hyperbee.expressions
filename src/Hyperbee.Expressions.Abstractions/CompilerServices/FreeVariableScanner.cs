@@ -108,7 +108,15 @@ internal sealed class FreeVariableScanner : ExpressionVisitor
     protected override Expression VisitExtension( Expression node )
     {
         if ( node is not ICoroutineBoundary boundary )
-            return base.VisitExtension( node );
+        {
+            // An extension can declare variables that only its reduced form shows, as a loop does
+
+            if ( !node.CanReduce )
+                return base.VisitExtension( node );
+
+            Visit( node.Reduce() );
+            return node;
+        }
 
         Bind( boundary.Variables );
         base.VisitExtension( node );

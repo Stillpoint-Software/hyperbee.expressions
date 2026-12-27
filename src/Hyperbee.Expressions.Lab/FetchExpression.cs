@@ -155,13 +155,16 @@ public class FetchExpression : Expression, IDependencyInjectionExpression
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        return new FetchExpression(
-            visitor.Visit( Url ),
-            visitor.Visit( Method ),
-            Headers != null ? visitor.Visit( Headers ) : null,
-            Content != null ? visitor.Visit( Content ) : null,
-            ClientName
-        );
+        var newUrl = visitor.Visit( Url );
+        var newMethod = visitor.Visit( Method );
+        var newHeaders = visitor.Visit( Headers );
+        var newContent = visitor.Visit( Content );
+        var newClientName = visitor.Visit( ClientName );
+
+        if ( newUrl == Url && newMethod == Method && newHeaders == Headers && newContent == Content && newClientName == ClientName )
+            return this;
+
+        return new FetchExpression( newUrl, newMethod, newHeaders, newContent, newClientName ) { _serviceProvider = _serviceProvider };
     }
 }
 
