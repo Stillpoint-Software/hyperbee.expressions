@@ -124,6 +124,7 @@ var asyncBlock = BlockAsync(
 ## Notes
 
 - `collection` can be any expression whose type implements `IEnumerable` or `IEnumerable<T>`.
+- The `element` variable can have another type than the items. Each item is then converted to it, as in C#.
 - If the enumerator implements `IDisposable`, it is disposed in a generated `try/finally` block.
 - The `element` variable is scoped to the loop body. Each iteration has a variable of its own, as in C#,
   so a lambda created in the body keeps the element of the iteration that created it. This also holds

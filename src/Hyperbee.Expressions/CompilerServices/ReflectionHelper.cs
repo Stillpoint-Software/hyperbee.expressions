@@ -17,27 +17,6 @@ internal static class ReflectionHelper
     internal static readonly MethodInfo ExceptionDispatchInfoThrow =
         typeof( ExceptionDispatchInfo ).GetMethod( nameof( ExceptionDispatchInfo.Throw ), Type.EmptyTypes )!;
 
-    internal static bool OpenGenericIsOrInherits( Type baseType, Type checkType )
-    {
-        if ( !baseType.IsGenericTypeDefinition || !checkType.IsGenericTypeDefinition )
-            throw new ArgumentException( $"Both {nameof( baseType )} and {nameof( checkType )} must be generic type definitions." );
-
-        if ( baseType == checkType )
-            return true;
-
-        var currentType = checkType;
-
-        while ( currentType != null && currentType != typeof( object ) )
-        {
-            if ( currentType.IsGenericType && currentType.GetGenericTypeDefinition() == baseType )
-                return true;
-
-            currentType = currentType.BaseType;
-        }
-
-        return false;
-    }
-
     // find open-generic and non-generic methods
 
     internal static void GetMethods( Type target, BindingFlags bindingFlags, Action<string, MethodInfo, MethodMatchDelegate> matchCallback )

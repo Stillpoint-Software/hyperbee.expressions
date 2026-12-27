@@ -30,9 +30,11 @@ public class DebugExpression : Expression
     {
         var delegateExpression = Constant( DebugDelegate );
 
+        // The delegate can return a value, which nothing uses
+
         if ( DebugCondition == null )
         {
-            return Invoke( delegateExpression, Arguments );
+            return Block( typeof( void ), Invoke( delegateExpression, Arguments ) );
         }
 
         return IfThen( DebugCondition, Invoke( delegateExpression, Arguments ) );

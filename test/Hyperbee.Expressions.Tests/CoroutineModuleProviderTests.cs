@@ -76,6 +76,52 @@ public class CoroutineModuleProviderTests
     }
 
     [TestMethod]
+    [DataRow( "blocks side by side" )]
+    [DataRow( "a block in the scope of the other" )]
+    [DataRow( "a parameter and a block" )]
+    [DataRow( "a catch and a block" )]
+    [DataRow( "two loops" )]
+    [DataRow( "two async blocks" )]
+    public async Task Method_ShouldShareAVariable_ThatIsDeclaredMoreThanOnce( string name )
+    {
+        var x = Variable( typeof( int ), "x" );
+        var error = Variable( typeof( Exception ), "error" );
+
+        Expression body = name switch
+        {
+            "blocks side by side" => Add( Declare( 1, Shared() ), Declare( 2, Shared() ) ),
+            "a block in the scope of the other" => Declare( 1, Add( Declare( 2, Shared() ), Shared() ) ),
+            "a parameter and a block" => Invoke( Lambda<Func<int, int>>( Add( Declare( 2, Shared() ), Shared() ), x ), Constant( 1 ) ),
+            "a catch and a block" => Add( Caught( "a" ), Caught( "bb" ) ),
+            "two loops" => Block( Loop( 1 ), Loop( 2 ), Constant( 3 ) ),
+            _ => Add( Outer( 1 ), Outer( 2 ) )
+        };
+
+        var type = AssemblyBuilder
+            .DefineDynamicAssembly( new AssemblyName( "Methods" ), AssemblyBuilderAccess.Run )
+            .DefineDynamicModule( "Methods" )
+            .DefineType( "Methods", TypeAttributes.Public );
+
+        var method = type.DefineMethod( "Run", MethodAttributes.Public | MethodAttributes.Static, typeof( int ), Type.EmptyTypes );
+        var lambda = Lambda<Func<int>>( body );
+
+        HyperbeeCompiler.CompileToMethod( lambda, method );
+
+        Assert.AreEqual( 3, await Task.Run( () => (int) type.CreateType().GetMethod( "Run" )!.Invoke( null, null )! ) );
+        Assert.AreEqual( 3, HyperbeeCompiler.Compile( lambda )() );
+        Assert.AreEqual( 3, lambda.Compile()() );
+
+        Expression Declare( int value, Expression inner ) => Block( [x], Assign( x, Constant( value ) ), inner );
+        Expression Shared( Expression value = null ) => Property( BlockAsync( Await( Call( typeof( Task ), nameof( Task.Delay ), null, Constant( 1 ) ) ), value ?? x ), "Result" );
+        Expression Loop( int value ) => ForEach( NewArrayInit( typeof( int ), Constant( value ) ), x, Shared() );
+        Expression Outer( int value ) => Property( BlockAsync( [x], Assign( x, Constant( value ) ), Await( BlockAsync( Await( Call( typeof( Task ), nameof( Task.Delay ), null, Constant( 1 ) ) ), x ) ) ), "Result" );
+
+        Expression Caught( string message ) => TryCatch(
+            Throw( New( typeof( Exception ).GetConstructor( [typeof( string )] )!, Constant( message ) ), typeof( int ) ),
+            Catch( error, Shared( Property( Property( error, "Message" ), "Length" ) ) ) );
+    }
+
+    [TestMethod]
     public void AwaitBinder_ShouldBeRecreated_FromItsExpression()
     {
         foreach ( var type in new[] { typeof( Task ), typeof( Task<int> ), typeof( ValueTask<int> ), typeof( YieldAwaitable ) } )

@@ -43,9 +43,12 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
             throw new InvalidOperationException( "Service provider is not available." );
         }
 
-        var serviceValue = Variable( _type, "serviceValue" );
+        // A struct is compared before it is unboxed, because it has no null to show that it is missing
 
-        var callExpression = Key == null
+        var isStruct = _type.IsValueType && Nullable.GetUnderlyingType( _type ) == null;
+        var serviceValue = Variable( isStruct ? typeof( object ) : _type, "serviceValue" );
+
+        Expression callExpression = isStruct ? GetStruct() : Key == null
             ? Call(
                 null,
                 GetServiceMethodInfo,
@@ -60,15 +63,39 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
         var defaultExpression = DefaultValue ??
                                 Throw( New( ExceptionHelper.ConstructorInfo, Constant( "Service is not available." ) ), _type );
 
+        // The default can be of a type that derives from the service
+
+        if ( defaultExpression.Type != _type )
+            defaultExpression = Convert( defaultExpression, _type );
+
+        // Not NotEqual, which would call an operator that the type defines
+
+        var none = Constant( null, serviceValue.Type );
+        var isAvailable = serviceValue.Type.IsValueType ? NotEqual( serviceValue, none ) : ReferenceNotEqual( serviceValue, none );
+
         return Block(
             [serviceValue],
             Assign( serviceValue, callExpression ),
             Condition(
-                NotEqual( serviceValue, Constant( null, _type ) ),
-                serviceValue,
+                isAvailable,
+                isStruct ? Convert( serviceValue, _type ) : serviceValue,
                 defaultExpression
             )
         );
+
+        Expression GetStruct() => Key == null
+            ? Call(
+                Constant( _serviceProvider, typeof( IServiceProvider ) ),
+                nameof( IServiceProvider.GetService ),
+                null,
+                Constant( _type, typeof( Type ) )
+            )
+            : Call(
+                Convert( Constant( _serviceProvider ), typeof( IKeyedServiceProvider ) ),
+                nameof( IKeyedServiceProvider.GetKeyedService ),
+                null,
+                Constant( _type, typeof( Type ) ), Constant( Key, typeof( object ) )
+            );
     }
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )

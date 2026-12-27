@@ -104,7 +104,8 @@ public abstract class EnumerableStateMachineBase<TResult> : IEnumerable<TResult>
     /// Abandoning a sequence -- breaking out of a foreach, or taking the first few elements
     /// -- disposes the enumerator, and the finally blocks the body is suspended inside have
     /// to run. Re-entering MoveNext with <see cref="__disposing"/> set routes the machine to
-    /// those finally blocks instead of resuming the body, and out.
+    /// those finally blocks instead of resuming the body, and out. A finally that it is
+    /// suspended in runs on, and what it yields has no reader.
     ///
     /// Only a machine suspended mid-enumeration has any pending: one that never started
     /// never entered a try, and one that ran to completion left through them already.
@@ -121,7 +122,11 @@ public abstract class EnumerableStateMachineBase<TResult> : IEnumerable<TResult>
 
         try
         {
-            MoveNext();
+            // It stops at a yield only in a finally, which still has to run to its end
+
+            while ( MoveNext() )
+            {
+            }
         }
         finally
         {

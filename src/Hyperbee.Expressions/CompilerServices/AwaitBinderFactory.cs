@@ -67,33 +67,31 @@ internal static class AwaitBinderFactory
 
     private static AwaitBinder Create( Type awaitableType )
     {
-        if ( awaitableType.IsGenericType )
+        // The result type is the one of Task<T>. A type that derives from it can have other type
+        // arguments, or none.
+
+        for ( var type = awaitableType; type != null; type = type.BaseType )
         {
-            var awaitableTypeDefinition = awaitableType.GetGenericTypeDefinition();
-
-            if ( ReflectionHelper.OpenGenericIsOrInherits( typeof( Task<> ), awaitableTypeDefinition ) )
-                return CreateGenericTaskAwaitBinder( awaitableType );
-
-            if ( ReflectionHelper.OpenGenericIsOrInherits( typeof( ValueTask<> ), awaitableTypeDefinition ) )
-                return CreateGenericValueTaskAwaitBinder( awaitableType );
+            if ( type.IsGenericType && type.GetGenericTypeDefinition() == typeof( Task<> ) )
+                return CreateGenericTaskAwaitBinder( awaitableType, type.GetGenericArguments()[0] );
         }
-        else
-        {
-            if ( awaitableType == typeof( Task ) || awaitableType.IsSubclassOf( typeof( Task ) ) )
-                return CreateTaskAwaitBinder( awaitableType );
 
-            if ( awaitableType == typeof( ValueTask ) )
-                return CreateValueTaskAwaitBinder( awaitableType );
-        }
+        if ( awaitableType.IsGenericType && awaitableType.GetGenericTypeDefinition() == typeof( ValueTask<> ) )
+            return CreateGenericValueTaskAwaitBinder( awaitableType );
+
+        if ( typeof( Task ).IsAssignableFrom( awaitableType ) )
+            return CreateTaskAwaitBinder( awaitableType );
+
+        if ( awaitableType == typeof( ValueTask ) )
+            return CreateValueTaskAwaitBinder( awaitableType );
 
         return CreateAwaitableTypeAwaitBinder( awaitableType );
     }
 
     // Binder creation methods
 
-    private static AwaitBinder CreateGenericTaskAwaitBinder( Type awaitableType )
+    private static AwaitBinder CreateGenericTaskAwaitBinder( Type awaitableType, Type awaiterResultType )
     {
-        var awaiterResultType = awaitableType.GetGenericArguments()[0];
         var awaiterType = typeof( ConfiguredTaskAwaitable<>.ConfiguredTaskAwaiter ).MakeGenericType( awaiterResultType );
 
         return new AwaitBinder(

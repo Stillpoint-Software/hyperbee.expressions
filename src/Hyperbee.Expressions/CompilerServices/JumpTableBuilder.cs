@@ -66,6 +66,44 @@ internal static class JumpTableBuilder
         );
     }
 
+    /// <summary>
+    /// Where an enumerable goes when it is disposed while it is suspended in a scope: to the
+    /// finally that is pending there, or out of the machine. It never runs on from the yield.
+    /// </summary>
+    /// <remarks>
+    /// Only for the states that the scope owns. One of a nested scope arrives here first, and
+    /// goes on to its own table.
+    /// </remarks>
+    public static Expression BuildDispose( StateContext.Scope current, StateMachineInfo stateMachineInfo )
+    {
+        if ( stateMachineInfo is not EnumerableStateMachineInfo info )
+            return Empty();
+
+        // The machine is running again, so an exception from the finally does not run it twice
+
+        var cases = current.JumpCases
+            .Where( jumpCase => !jumpCase.IsInFinally )
+            .GroupBy( jumpCase => jumpCase.PendingFinally )
+            .Select( group => SwitchCase(
+                Block(
+                    typeof( void ),
+                    Assign( info.StateField, Constant( Transition.RunningState ) ),
+                    group.Key != null ? Goto( group.Key.NodeLabel ) : Leave( info ) ),
+                group.Select( jumpCase => Constant( jumpCase.StateId ) ) ) )
+            .ToArray();
+
+        return cases.Length == 0
+            ? Empty()
+            : IfThen( info.DisposingField, Switch( info.StateField, cases ) );
+    }
+
+    /// <summary>
+    /// Ends a call to MoveNext that disposes an enumerable.
+    /// </summary>
+    public static Expression Leave( EnumerableStateMachineInfo info ) => Block(
+        Assign( info.Success, Constant( true ) ),
+        Return( info.ExitLabel, Constant( false ), typeof( bool ) ) );
+
     private static List<ConstantExpression> GetNestedTestValues( StateContext.Scope current, IReadOnlyList<StateContext.Scope> scopes )
     {
         var testCases = new List<ConstantExpression>( current.JumpCases.Count );

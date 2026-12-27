@@ -117,8 +117,8 @@ var asyncBlock = BlockAsync(
 
 ## Notes
 
-- All four parameters -- `initialization`, `test`, `iteration`, `body` -- are required.
-- Pass `null` for `test` to create an infinite loop (equivalent to `for(;;)`).
+- `body` is required. Pass `null` for `initialization`, `test` or `iteration` to leave it out, as in C#.
+- Without a `test` the loop is infinite (equivalent to `for(;;)`).
 - The `LoopBody` delegate overloads are the idiomatic way to use `Break` and `Continue` without
   manually creating labels.
 - See [ForEach](foreach.md) and [While](while.md) for other loop expressions.

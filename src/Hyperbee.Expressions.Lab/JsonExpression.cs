@@ -40,7 +40,7 @@ public class JsonExpression : Expression, IDependencyInjectionExpression
             );
         }
 
-        if ( InputExpression.Type == typeof( Stream ) )
+        if ( typeof( Stream ).IsAssignableFrom( InputExpression.Type ) )
         {
             var deserializeAsyncMethodInfo = typeof( JsonSerializer )
                 .GetMethod( nameof( JsonSerializer.DeserializeAsync ), [

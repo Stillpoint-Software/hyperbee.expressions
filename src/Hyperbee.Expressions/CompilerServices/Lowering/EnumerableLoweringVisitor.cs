@@ -84,7 +84,7 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
             TargetNode = joinState,
         };
 
-        States.AddJumpCase( joinState.NodeLabel, joinState.StateId );
+        States.AddJumpCase( joinState.NodeLabel, joinState.StateId, PendingFinally, IsInFinally );
 
         sourceState.Result.Variable = resultVariable;
         joinState.Result.Value = resultVariable;

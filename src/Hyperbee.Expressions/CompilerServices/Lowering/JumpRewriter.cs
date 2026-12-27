@@ -68,6 +68,7 @@ internal sealed class JumpRewriter : ExpressionVisitor
         for ( var index = 0; index < expressions.Length; index++ )
             reduced[index] = reducer.Visit( expressions[index] );
 
+        (variables, reduced) = SpanRewriter.Rewrite( variables, reduced, isLowered );
         reduced = CellRewriter.Rewrite( reduced, isLowered );
 
         var labels = LabelCollector.Collect( matcher.HasMatch, reduced );
@@ -343,6 +344,18 @@ internal sealed class JumpRewriter : ExpressionVisitor
                 return base.VisitExtension( node );
 
             return Visit( node.Reduce() );
+        }
+
+        // Lowering has no fault. It is a finally that runs only after an exception, and so is a
+        // handler that throws the exception again.
+
+        protected override Expression VisitTry( TryExpression node )
+        {
+            return node.Fault != null && isRelevant( node )
+                ? TryCatch(
+                    Visit( node.Body ),
+                    MakeCatchBlock( typeof( Exception ), null, Block( node.Type, Visit( node.Fault ), Rethrow( node.Type ) ), null ) )
+                : base.VisitTry( node );
         }
 
         protected override Expression VisitLambda<T>( Expression<T> node ) => node;

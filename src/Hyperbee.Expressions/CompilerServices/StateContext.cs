@@ -107,10 +107,10 @@ internal sealed class StateContext
     }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
-    public void AddJumpCase( LabelTarget resultLabel, int stateId )
+    public void AddJumpCase( LabelTarget resultLabel, int stateId, StateNode pendingFinally = null, bool isInFinally = false )
     {
         var scope = CurrentScope;
-        var jumpCase = new JumpCase( resultLabel, stateId, scope.ScopeId );
+        var jumpCase = new JumpCase( resultLabel, stateId, scope.ScopeId ) { PendingFinally = pendingFinally, IsInFinally = isInFinally };
         scope.JumpCases.Add( jumpCase );
     }
 
@@ -195,5 +195,18 @@ internal sealed class StateContext
         }
     }
 
-    public readonly record struct JumpCase( LabelTarget ResultLabel, int StateId, int? ParentId );
+    public readonly record struct JumpCase( LabelTarget ResultLabel, int StateId, int? ParentId )
+    {
+        /// <summary>
+        /// The finally that has to run when an enumerable is disposed while it is suspended here,
+        /// or null when there is none.
+        /// </summary>
+        public StateNode PendingFinally { get; init; }
+
+        /// <summary>
+        /// Whether this is in a finally block. Disposing continues it, because a finally that has
+        /// started runs to its end.
+        /// </summary>
+        public bool IsInFinally { get; init; }
+    }
 }

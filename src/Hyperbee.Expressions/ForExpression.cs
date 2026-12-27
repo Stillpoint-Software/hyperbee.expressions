@@ -19,10 +19,10 @@ public class ForExpression : Expression
     {
         ThrowIfInvalid( test, body );
 
-        Variables = variables;
-        Initialization = initialization;
+        Variables = variables ?? [];
+        Initialization = initialization ?? Empty();
         Test = test;
-        Iteration = iteration;
+        Iteration = iteration ?? Empty();
         Body = body;
     }
 
@@ -30,10 +30,10 @@ public class ForExpression : Expression
     {
         ThrowIfInvalid( test, body );
 
-        Variables = variables;
-        Initialization = initialization;
+        Variables = variables ?? [];
+        Initialization = initialization ?? Empty();
         Test = test;
-        Iteration = iteration;
+        Iteration = iteration ?? Empty();
         Body = body( BreakLabel, ContinueLabel );
     }
 
@@ -44,10 +44,10 @@ public class ForExpression : Expression
         ThrowIf.Null( breakLabel, nameof( breakLabel ) );
         ThrowIf.Null( continueLabel, nameof( continueLabel ) );
 
-        Variables = variables;
-        Initialization = initialization;
+        Variables = variables ?? [];
+        Initialization = initialization ?? Empty();
         Test = test;
-        Iteration = iteration;
+        Iteration = iteration ?? Empty();
         Body = body;
         BreakLabel = breakLabel;
         ContinueLabel = continueLabel;

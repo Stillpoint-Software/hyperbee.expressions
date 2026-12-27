@@ -239,9 +239,34 @@ public enum EvaluationMode
 /// <summary>
 /// Builds a tree whose steps are recorded.
 /// </summary>
-public sealed class EvaluationTrace( EvaluationMode mode )
+public sealed class EvaluationTrace( EvaluationMode mode, int stop = 0 )
 {
+    private sealed class StopException : Exception;
+
     private readonly List<string> _log = [];
+
+    private int _steps;
+
+    /// <summary>
+    /// Whether the tree is at a point that may not wait or fail, because it is in a finally that a stop runs.
+    /// </summary>
+    public bool IsCalm { get; private set; }
+
+    /// <summary>
+    /// The type that a handler for any exception takes. It does not take the one that stops the tree.
+    /// </summary>
+    public Type AnyException => stop > 0 ? typeof( InvalidOperationException ) : typeof( Exception );
+
+    public Expression Calm( Func<Expression> create )
+    {
+        var wasCalm = IsCalm;
+        IsCalm = stop > 0;
+
+        var result = create();
+        IsCalm = wasCalm;
+
+        return result;
+    }
 
     public static MethodInfo Method( string name ) => typeof( EvaluationTrace ).GetMethod( name );
 
@@ -254,10 +279,13 @@ public sealed class EvaluationTrace( EvaluationMode mode )
 
     public Expression AwaitOf( string step, Expression value )
     {
+        if ( IsCalm )
+            return RunOf( step, value );
+
         switch ( mode )
         {
             case EvaluationMode.Plain:
-                return RunOf( step, value );
+                return Call( Constant( this ), nameof( RecordStep ), [value.Type], Constant( step ), value );
 
             case EvaluationMode.Yield: // the step is recorded by whoever reads the block's values
                 var current = Variable( value.Type, "current" );
@@ -282,7 +310,7 @@ public sealed class EvaluationTrace( EvaluationMode mode )
         ? ExpressionExtensions.Await( ExpressionExtensions.BlockAsync( value ) )
         : value;
 
-    public Expression Fail() => Throw( New( typeof( InvalidOperationException ).GetConstructor( [typeof( string )] )!, Constant( "failed" ) ), typeof( int ) );
+    public Expression Fail() => IsCalm ? Constant( 1 ) : Throw( New( typeof( InvalidOperationException ).GetConstructor( [typeof( string )] )!, Constant( "failed" ) ), typeof( int ) );
 
     public Expression Join( params Expression[] values ) =>
         Call( Method( nameof( JoinValues ) ), Array.ConvertAll( values, value => Convert( value, typeof( object ) ) ) );
@@ -307,6 +335,12 @@ public sealed class EvaluationTrace( EvaluationMode mode )
     {
         _log.Add( Describe( step, value ) );
         return value;
+    }
+
+    public T RecordStep<T>( string step, T value )
+    {
+        Record( step, value );
+        return ++_steps == stop ? throw new StopException() : value;
     }
 
     public async Task<T> RecordAsync<T>( string step, T value )
@@ -341,6 +375,9 @@ public sealed class EvaluationTrace( EvaluationMode mode )
         var plain = new EvaluationTrace( EvaluationMode.Plain );
         var expected = await plain.Expected( build, reference );
 
+        if ( IsRefused( expected ) )
+            return;
+
         if ( !isSupported )
         {
             Assert.AreNotEqual( expected, await plain.RunPlain( build, compiler ), "The compiler supports this now, so test it." );
@@ -361,6 +398,30 @@ public sealed class EvaluationTrace( EvaluationMode mode )
             }
         }
     }
+
+    /// <summary>
+    /// Compares an enumerable that its caller stops reading with a plain tree that throws there.
+    /// </summary>
+    public static async Task VerifyDispose( Func<EvaluationTrace, Expression> build, CompilerType compiler, int stop, CompilerType reference )
+    {
+        var expected = await new EvaluationTrace( EvaluationMode.Plain, stop ).Expected( build, reference );
+
+        if ( IsRefused( expected ) )
+            return;
+
+        foreach ( var emit in new[] { true, false } )
+        {
+            var trace = new EvaluationTrace( EvaluationMode.Yield, stop );
+            var run = trace.Compile( build( trace ), compiler, new ExpressionRuntimeOptions { EmitMoveNextIntoType = emit } );
+
+            Assert.AreEqual( expected, await trace.Outcome( run ), $"emit: {emit}" );
+        }
+    }
+
+    // .NET does not compile every jump, and then there is nothing to compare with
+
+    private static bool IsRefused( string expected ) =>
+        expected.Contains( "Cannot redefine label" ) || expected.Contains( "Cannot jump to non-local label" );
 
     // System and Interpret read the wrong variable when one is declared again inside its scope and
     // a lambda uses it, so each declaration gets a variable of its own.
@@ -392,7 +453,12 @@ public sealed class EvaluationTrace( EvaluationMode mode )
         return () =>
         {
             foreach ( var step in values() )
+            {
                 _log.Add( step );
+
+                if ( ++_steps == stop )
+                    return Task.FromException<object>( new StopException() );
+            }
 
             return Task.FromResult( result.Value );
         };
@@ -401,6 +467,7 @@ public sealed class EvaluationTrace( EvaluationMode mode )
     private async Task<string> Outcome( Func<Task<object>> run )
     {
         _log.Clear();
+        _steps = 0;
         string result;
 
         try

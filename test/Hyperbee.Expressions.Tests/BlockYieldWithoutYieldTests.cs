@@ -44,7 +44,10 @@ public class BlockYieldWithoutYieldTests
     [TestMethod]
     public void LoweringFailure_ShouldNameTheEnumerableBlock()
     {
-        var block = BlockEnumerable( TryFault( YieldReturn( Constant( 1 ) ), Constant( 2 ) ) );
+        // A span can't be kept across a yield
+
+        var span = Variable( typeof( ReadOnlySpan<char> ), "span" );
+        var block = BlockEnumerable( [span], Assign( span, Default( span.Type ) ), YieldReturn( Constant( 1 ) ), Property( span, "Length" ) );
         var error = Assert.ThrowsExactly<InvalidOperationException>( () => block.Reduce() );
 
         Assert.AreEqual( "Unable to lower EnumerableBlockExpression.", error.Message );

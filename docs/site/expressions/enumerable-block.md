@@ -105,3 +105,5 @@ The `Type` property returns `IEnumerable<T>` where `T` is the type of the values
 - Variables declared in the block are hoisted to state machine fields to survive yield points.
 - See [ExpressionRuntimeOptions](../configuration/runtime-options.md) for configuration options.
 - See [Yield](yield.md) for `YieldReturn` and `YieldBreak`.
+- A caller can stop early, as `First()`, `Take` and `break` do. The block then runs the `finally` blocks
+  that it is in, innermost first, and nothing else.
