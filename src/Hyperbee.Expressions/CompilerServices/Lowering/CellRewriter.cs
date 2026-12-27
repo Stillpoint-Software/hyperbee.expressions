@@ -24,7 +24,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// would become a field again.
 /// </para>
 /// </remarks>
-internal sealed class CellRewriter : ExpressionVisitor
+internal sealed class CellRewriter : ExpressionVisitor, ITracksDeclarations
 {
     private readonly ExpressionMatcher _matcher;
     private readonly HashSet<ParameterExpression> _kept;

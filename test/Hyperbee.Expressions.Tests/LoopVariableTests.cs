@@ -315,8 +315,6 @@ public class LoopVariableTests
 
     private const string FecCopies = "FEC copies a captured variable into the lambda, so a later write is not seen.";
     private const string FecConversion = "FEC ignores the conversion of a Coalesce.";
-    private const string HecQuote = "Hyperbee.Expressions.Compiler 1.7.10 does not share a variable with a quoted lambda.";
-    private const string HecConversion = "Hyperbee.Expressions.Compiler 1.7.10 does not share a variable with the conversion of a Coalesce.";
 
     private static readonly Dictionary<(string Name, CompilerType Compiler), string> Gaps = new()
     {
@@ -324,9 +322,7 @@ public class LoopVariableTests
         [("foreach, nested loops with one variable object", CompilerType.Fast)] = FecCopies,
         [("async, does not wait: map, lambda reads the index", CompilerType.Fast)] = FecCopies,
         [("async, does not wait: reduce, lambda reads the sum and the index", CompilerType.Fast)] = FecCopies,
-        [("async foreach, conversion reads the variable", CompilerType.Fast)] = FecConversion,
-        [("async foreach, conversion reads the variable", CompilerType.Hyperbee)] = HecConversion,
-        [("async foreach, quoted lambda", CompilerType.Hyperbee)] = HecQuote
+        [("async foreach, conversion reads the variable", CompilerType.Fast)] = FecConversion
     };
 
     public static IEnumerable<object[]> Data =>
@@ -340,6 +336,9 @@ public class LoopVariableTests
     {
         if ( Gaps.TryGetValue( (name, compiler), out var gap ) )
             Assert.Inconclusive( gap );
+
+        if ( name is "async foreach, conversion reads the variable" or "async foreach, quoted lambda" )
+            HyperbeeCompilerVersion.SkipBefore( "1.7.11", compiler, "a quoted lambda or a conversion cannot read a variable from around it." );
 
         var (build, expected) = Cases[name];
 

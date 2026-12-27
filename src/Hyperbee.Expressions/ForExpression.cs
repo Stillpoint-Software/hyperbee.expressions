@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 using Hyperbee.Expressions.Internal;
 
 namespace Hyperbee.Expressions;
@@ -93,17 +94,13 @@ public class ForExpression : Expression
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
         ParameterExpression[] variables = [.. Variables];
-        var newVariables = visitor.VisitAndConvert( Array.AsReadOnly( variables ), nameof( VisitChildren ) );
-        var newInitialization = visitor.Visit( Initialization );
-        var newTest = visitor.Visit( Test );
-        var newIteration = visitor.Visit( Iteration );
-        var newBody = visitor.Visit( Body );
+        Expression[] children = [Initialization, Test, Iteration, Body];
 
-        if ( newVariables.SequenceEqual( variables ) && newInitialization == Initialization && newTest == Test && newIteration == Iteration && newBody == Body )
-            return this;
+        var (newVariables, newChildren) = DeclaredScope.Visit( visitor, variables, children );
 
-        return new ForExpression( newVariables, newInitialization, newTest, newIteration, newBody, BreakLabel, ContinueLabel );
-
+        return DeclaredScope.IsSame( newVariables, variables ) && DeclaredScope.IsSame( newChildren, children )
+            ? this
+            : new ForExpression( newVariables, newChildren[0], newChildren[1], newChildren[2], newChildren[3], BreakLabel, ContinueLabel );
     }
 }
 

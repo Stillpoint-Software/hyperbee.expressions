@@ -12,7 +12,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// the inner one hides the outer. Lowering keeps every variable in one field per object, where
 /// the two would overwrite each other, so a repeated declaration gets a new object.
 /// </remarks>
-internal sealed class VariableRewriter : ExpressionVisitor
+internal sealed class VariableRewriter : ExpressionVisitor, ITracksDeclarations
 {
     private readonly ExpressionMatcher _matcher;
     private readonly HashSet<ParameterExpression> _declared;

@@ -97,8 +97,9 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         // state machine type, and a visitor rewriting a variable rewrote lowered code rather
         // than the block. AsyncBlockExpression has always done this.
 
-        var newVariables = visitor.VisitAndConvert( Variables, nameof( VisitChildren ) );
-        var newExpressions = visitor.Visit( Expressions );
+        var (visitedVariables, visitedExpressions) = DeclaredScope.Visit( visitor, Variables, [.. Expressions] );
+        var newVariables = Array.AsReadOnly( visitedVariables );
+        var newExpressions = Array.AsReadOnly( visitedExpressions );
 
         if ( AsyncBlockExpression.Compare( newVariables, Variables ) && AsyncBlockExpression.Compare( newExpressions, Expressions ) )
             return this;

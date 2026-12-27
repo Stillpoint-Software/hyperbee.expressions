@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 using Hyperbee.Expressions.Lab.Internal;
 using static Hyperbee.Expressions.ExpressionExtensions;
 
@@ -69,11 +70,11 @@ public class ReduceExpression : Expression
     {
         Collection = collection;
         Seed = seed;
-        Accumulator = MapExpression.Renamed( visitor, reduce.Accumulator );
-        Item = MapExpression.Renamed( visitor, reduce.Item );
-        Index = MapExpression.Renamed( visitor, reduce.Index );
-        Source = MapExpression.Renamed( visitor, reduce.Source );
-        Body = visitor.Visit( reduce.Body );
+
+        var (variables, children) = DeclaredScope.Visit( visitor, [reduce.Accumulator, reduce.Item, reduce.Index, reduce.Source], reduce.Body );
+
+        (Accumulator, Item, Index, Source) = (variables[0], variables[1], variables[2], variables[3]);
+        Body = children[0];
     }
 
     public override Type Type => Seed.Type;

@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 using System.Reflection;
 using Hyperbee.Expressions.Internal;
 
@@ -116,13 +117,11 @@ public class ForEachExpression : Expression
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
         var newCollection = visitor.Visit( Collection );
-        var newElement = visitor.Visit( Element ) as ParameterExpression ?? Element;
-        var newBody = visitor.Visit( Body );
+        var (variables, children) = DeclaredScope.Visit( visitor, [Element], Body );
 
-        if ( newCollection == Collection && newElement == Element && newBody == Body )
-            return this;
-
-        return new ForEachExpression( newCollection, newElement, newBody, BreakLabel, ContinueLabel );
+        return newCollection == Collection && variables[0] == Element && children[0] == Body
+            ? this
+            : new ForEachExpression( newCollection, variables[0], children[0], BreakLabel, ContinueLabel );
     }
 }
 

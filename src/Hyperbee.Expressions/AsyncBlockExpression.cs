@@ -124,8 +124,9 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        var newVariables = visitor.VisitAndConvert( Variables, nameof( VisitChildren ) );
-        var newExpressions = visitor.Visit( Expressions );
+        var (visitedVariables, visitedExpressions) = DeclaredScope.Visit( visitor, Variables, [.. Expressions] );
+        var newVariables = Array.AsReadOnly( visitedVariables );
+        var newExpressions = Array.AsReadOnly( visitedExpressions );
 
         if ( Compare( newVariables, Variables ) && Compare( newExpressions, Expressions ) )
             return this;
