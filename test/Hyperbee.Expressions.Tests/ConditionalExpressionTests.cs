@@ -9,6 +9,7 @@ public class ConditionalExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ConditionalExpression_ShouldSucceed_WhenTrue( CompilerType compiler )
     {

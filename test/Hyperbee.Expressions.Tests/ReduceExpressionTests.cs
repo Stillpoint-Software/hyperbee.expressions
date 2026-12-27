@@ -13,6 +13,29 @@ public class ReduceExpressionTests
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
     [DataRow( CompilerType.Interpret )]
+    [DataRow( CompilerType.Hyperbee )]
+    public void Reduce_ShouldEvaluateTheCollectionOnce_WhenTheBodyUsesTheSource( CompilerType compiler )
+    {
+        var count = 0;
+        Func<List<int>> create = () =>
+        {
+            count++;
+            return [1, 2, 3];
+        };
+
+        var items = Invoke( Constant( create ) );
+        var body = Reduce( items, Constant( 0 ), ( sum, item, index, source ) => Add( sum, Property( source, "Count" ) ) );
+
+        Lambda<Func<object>>( Convert( body, typeof( object ) ) ).Compile( compiler )();
+
+        Assert.AreEqual( 1, count );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
     public void ReduceExpressionTests_ShouldAddList( CompilerType compiler )
     {
         // Arrange
@@ -35,6 +58,7 @@ public class ReduceExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ReduceExpressionTests_ShouldAddIndicesAndValues( CompilerType compiler )
     {
@@ -58,6 +82,7 @@ public class ReduceExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ReduceExpressionTests_ShouldAddIndices( CompilerType compiler )
     {
@@ -91,6 +116,7 @@ public class ReduceExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void MapExpressionTests_ShouldAddIndices( CompilerType compiler )
     {

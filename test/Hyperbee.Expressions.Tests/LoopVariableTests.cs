@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Hyperbee.Expressions.Tests.TestSupport;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
+using static Hyperbee.Expressions.Lab.ExpressionExtensions;
 
 namespace Hyperbee.Expressions.Tests;
 
@@ -66,6 +67,26 @@ public class LoopVariableTests
 
         ["async foreach, body waits for the variable"] = (() => CollectAsync( ( x, list ) =>
             ForEach( Numbers, x, Block( Keep( list, x ), Assign( x, Add( Await( Echo( x ) ), Constant( 5 ) ) ) ) ) ), "6,7,8"),
+
+        // So does a variable that is declared in the body of any loop
+
+        ["async foreach, lambda keeps a variable of the body"] = (() => CollectAsync( ( x, list ) =>
+            ForEach( Numbers, x, KeepLocal( list, x ) ) ), "1,2,3"),
+
+        ["async for, lambda keeps a variable of the body"] = (() => CollectAsync( ( x, list ) =>
+            CountTo( 3, x, KeepLocal( list, x ) ) ), "0,1,2"),
+
+        ["async while, lambda keeps a variable of the body"] = (() => CollectAsync( ( x, list ) => Block( [x],
+            Assign( x, Constant( 0 ) ),
+            While( LessThan( PreIncrementAssign( x ), Constant( 4 ) ), KeepLocal( list, x ) ) ) ), "1,2,3"),
+
+        ["async loop, lambda keeps a variable of the body"] = (() => CollectAsync( ( x, list ) =>
+        {
+            var end = Label();
+            return Block( [x],
+                Assign( x, Constant( 0 ) ),
+                Loop( Block( IfThen( GreaterThan( PreIncrementAssign( x ), Constant( 3 ) ), Break( end ) ), KeepLocal( list, x ) ), end ) );
+        } ), "1,2,3"),
 
         ["async foreach, continue and break"] = (() => CollectAsync( ( x, list ) =>
             ForEach( Numbers, x, ( breakLabel, continueLabel ) => Block(
@@ -146,6 +167,78 @@ public class LoopVariableTests
             var x = Int( "x" );
             return BlockEnumerable( ForEach( Numbers, x, YieldReturn( Lambda<Func<int>>( x ) ) ) );
         }, "1,2,3"),
+
+        ["enumerable foreach, lambda keeps a variable of the body"] = (() =>
+        {
+            var (x, y) = (Int( "x" ), Int( "y" ));
+            return BlockEnumerable( ForEach( Numbers, x, Block( [y], Assign( y, x ), YieldReturn( Lambda<Func<int>>( y ) ) ) ) );
+        }, "1,2,3"),
+
+        ["map, lambda"] = (() => Collect( ( _, list ) =>
+            Map( Numbers, item => Block( Keep( list, item ), item ) ) ), "1,2,3"),
+
+        ["map, lambda reads the index"] = (() => Collect( ( _, list ) =>
+            Map( Numbers, ( item, index ) => Block( Keep( list, Add( item, index ) ), item ) ) ), "4,5,6"),
+
+        ["reduce, lambda"] = (() => Collect( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item ) => Block( Keep( list, item ), Add( sum, item ) ) ) ), "1,2,3"),
+
+        ["reduce, lambda reads the sum and the index"] = (() => Collect( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item, index ) => Block( Keep( list, Add( Add( sum, index ), item ) ), Add( sum, item ) ) ) ), "10,11,12"),
+
+        ["async, does not wait: map, lambda"] = (() => CollectAsync( ( _, list ) =>
+            Map( Numbers, item => Block( Keep( list, item ), item ) ) ), "1,2,3"),
+
+        ["async, does not wait: map, lambda reads the index"] = (() => CollectAsync( ( _, list ) =>
+            Map( Numbers, ( item, index ) => Block( Keep( list, Add( item, index ) ), item ) ) ), "4,5,6"),
+
+        ["async, does not wait: reduce, lambda"] = (() => CollectAsync( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item ) => Block( Keep( list, item ), Add( sum, item ) ) ) ), "1,2,3"),
+
+        ["async, does not wait: reduce, lambda reads the sum and the index"] = (() => CollectAsync( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item, index ) => Block( Keep( list, Add( Add( sum, index ), item ) ), Add( sum, item ) ) ) ), "10,11,12"),
+
+        ["async map, lambda"] = (() => CollectAsync( ( _, list ) =>
+            Map( Numbers, item => Block( Pause(), Keep( list, item ), item ) ) ), "1,2,3"),
+
+        ["async map, lambda reads the index"] = (() => CollectAsync( ( _, list ) =>
+            Map( Numbers, ( item, index ) => Block( Pause(), Keep( list, Add( item, index ) ), item ) ) ), "4,5,6"),
+
+        ["async reduce, lambda"] = (() => CollectAsync( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item ) => Block( Pause(), Keep( list, item ), Add( sum, item ) ) ) ), "1,2,3"),
+
+        ["async reduce, lambda reads the sum and the index"] = (() => CollectAsync( ( _, list ) =>
+            Reduce( Numbers, Constant( 0 ), ( sum, item, index ) => Block( Pause(), Keep( list, Add( Add( sum, index ), item ) ), Add( sum, item ) ) ) ), "10,11,12"),
+
+        ["async for, lambda and a parameter that is the same object"] = (() => CollectAsync( ( x, list ) => CountTo( 3, x, Block( Keep( list, x ), Pause(), Invoke( Lambda<Func<int, int>>( AddAssign( x, Constant( 5 ) ), x ), Constant( 1 ) ) ) ) ), "3,3,3"),
+
+        ["async for, lambda and a nested block that declares the same object"] = (() => CollectAsync( ( x, list ) => CountTo( 3, x, Block( Keep( list, x ), Pause(), Await( BlockAsync( [x], Assign( x, Constant( 9 ) ), Pause(), x ) ) ) ) ), "3,3,3"),
+
+        ["async for, lambda and a nested enumerable that declares the same object"] = (() => CollectAsync( ( x, list ) => CountTo( 3, x, Block( Keep( list, x ), Pause(), Call( typeof( Enumerable ), "ToArray", [typeof( int )], BlockEnumerable( [x], Assign( x, Constant( 9 ) ), YieldReturn( x ) ) ) ) ) ), "3,3,3"),
+
+        ["async loop, body assigns a variable in a lambda parameter's place"] = (() => CollectAsync( ( x, list ) => ForEach( Numbers, x, Block(
+            [x],
+            Pause(),
+            Assign( x, Constant( 4 ) ),
+            Keep( list, Invoke( Lambda<Func<int, int>>( x, x ), Add( x, Constant( 1 ) ) ) ) ) ) ), "5,5,5"),
+
+        ["async, lambda keeps a caught exception"] = (() => CollectAsync( ( x, list ) =>
+        {
+            var error = Variable( typeof( ArgumentException ), "error" );
+            return ForEach( Numbers, x, TryCatch(
+                Block( Pause(), Throw( New( typeof( ArgumentException ).GetConstructor( [typeof( string )] )!, Call( x, "ToString", null ) ) ) ),
+                Catch( error, Block( Pause(), Keep( list, Call( typeof( int ), "Parse", null, Property( error, "Message" ) ) ) ) ) ) );
+        } ), "1,2,3"),
+
+        ["async, lambda keeps a filtered exception"] = (() => CollectAsync( ( x, list ) =>
+        {
+            var error = Variable( typeof( ArgumentException ), "error" );
+            return ForEach( Numbers, x, TryCatch(
+                Block( Pause(), Throw( New( typeof( ArgumentException ).GetConstructor( [typeof( string )] )!, Call( x, "ToString", null ) ) ) ),
+                Catch( error,
+                    Keep( list, Call( typeof( int ), "Parse", null, Property( error, "Message" ) ) ),
+                    NotEqual( Property( error, "Message" ), Constant( "" ) ) ) ) );
+        } ), "1,2,3"),
 
         // A loop in a block may use a variable object that is also declared around the block
 
@@ -229,6 +322,8 @@ public class LoopVariableTests
     {
         [("for, lambda", CompilerType.Fast)] = FecCopies,
         [("foreach, nested loops with one variable object", CompilerType.Fast)] = FecCopies,
+        [("async, does not wait: map, lambda reads the index", CompilerType.Fast)] = FecCopies,
+        [("async, does not wait: reduce, lambda reads the sum and the index", CompilerType.Fast)] = FecCopies,
         [("async foreach, conversion reads the variable", CompilerType.Fast)] = FecConversion,
         [("async foreach, conversion reads the variable", CompilerType.Hyperbee)] = HecConversion,
         [("async foreach, quoted lambda", CompilerType.Hyperbee)] = HecQuote
@@ -296,6 +391,12 @@ public class LoopVariableTests
     private static Expression Append( ParameterExpression list, Expression item ) => Call( list, "Add", null, item );
 
     private static Expression Keep( ParameterExpression list, Expression body ) => Append( list, Lambda<Func<int>>( body ) );
+
+    private static Expression KeepLocal( ParameterExpression list, Expression value )
+    {
+        var local = Int( "local" );
+        return Block( [local], Pause(), Assign( local, value ), Keep( list, local ), Pause() );
+    }
 
     private static Expression AddTask( ParameterExpression list, Expression task ) => Append( list, task );
 

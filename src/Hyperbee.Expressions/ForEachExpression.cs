@@ -116,12 +116,13 @@ public class ForEachExpression : Expression
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
         var newCollection = visitor.Visit( Collection );
+        var newElement = visitor.Visit( Element ) as ParameterExpression ?? Element;
         var newBody = visitor.Visit( Body );
 
-        if ( newCollection == Collection && newBody == Body )
+        if ( newCollection == Collection && newElement == Element && newBody == Body )
             return this;
 
-        return new ForEachExpression( newCollection, Element, newBody, BreakLabel, ContinueLabel );
+        return new ForEachExpression( newCollection, newElement, newBody, BreakLabel, ContinueLabel );
     }
 }
 

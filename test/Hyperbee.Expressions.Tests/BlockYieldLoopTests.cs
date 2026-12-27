@@ -11,6 +11,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldBeforeBreak( CompilerType compiler )
     {
@@ -47,6 +48,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldAfterLoop( CompilerType compiler )
     {
@@ -84,6 +86,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithOutLoopBreakOrContinue( CompilerType compiler )
     {
@@ -120,6 +123,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldBeforeContinue( CompilerType compiler )
     {
@@ -160,6 +164,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithYieldAfterContinue( CompilerType compiler )
     {
@@ -199,6 +204,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithMultipleYieldInLoop( CompilerType compiler )
     {
@@ -235,6 +241,7 @@ public class BlockYieldLoopTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldYieldSuccessfully_WithBreakAndContinueLabels( CompilerType compiler )
     {

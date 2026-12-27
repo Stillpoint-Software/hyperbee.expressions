@@ -37,14 +37,10 @@ public static partial class ExpressionExtensions
     {
         protected override Expression VisitExtension( Expression node )
         {
-            switch ( node )
-            {
-                case IDependencyInjectionExpression injectExpression:
-                    injectExpression.SetServiceProvider( serviceProvider );
-                    return node;
-                default:
-                    return base.VisitExtension( node );
-            }
+            if ( node is IDependencyInjectionExpression injectExpression )
+                injectExpression.SetServiceProvider( serviceProvider );
+
+            return base.VisitExtension( node ); // one can be inside another
         }
     }
 }

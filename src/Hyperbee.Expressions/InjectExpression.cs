@@ -73,7 +73,11 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        return this;
+        var newDefaultValue = visitor.Visit( DefaultValue );
+
+        return newDefaultValue == DefaultValue
+            ? this
+            : new InjectExpression( _type, _serviceProvider, Key, newDefaultValue );
     }
 }
 

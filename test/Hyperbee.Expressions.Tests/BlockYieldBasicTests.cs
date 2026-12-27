@@ -10,6 +10,7 @@ public class BlockYieldBasicTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void BlockYield_ShouldYieldSuccessfully( CompilerType compiler )
     {

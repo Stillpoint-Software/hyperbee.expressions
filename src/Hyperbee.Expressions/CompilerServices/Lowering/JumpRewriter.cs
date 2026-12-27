@@ -68,6 +68,8 @@ internal sealed class JumpRewriter : ExpressionVisitor
         for ( var index = 0; index < expressions.Length; index++ )
             reduced[index] = reducer.Visit( expressions[index] );
 
+        reduced = CellRewriter.Rewrite( reduced, isLowered );
+
         var labels = LabelCollector.Collect( matcher.HasMatch, reduced );
         var rewriter = new JumpRewriter( matcher.HasMatch, labels );
         var rewritten = rewriter.VisitStatements( reduced );
@@ -340,7 +342,7 @@ internal sealed class JumpRewriter : ExpressionVisitor
             if ( !ExtensionReducer.CanReduce( node ) )
                 return base.VisitExtension( node );
 
-            return Visit( PassVariableRewriter.Reduce( node ) );
+            return Visit( node.Reduce() );
         }
 
         protected override Expression VisitLambda<T>( Expression<T> node ) => node;

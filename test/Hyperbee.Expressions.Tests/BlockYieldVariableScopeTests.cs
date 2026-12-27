@@ -14,6 +14,7 @@ public class BlockYieldVariableScopeTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldNotConflateVariables_WithLambdaParameterOfSameName( CompilerType compiler )
     {
@@ -43,6 +44,7 @@ public class BlockYieldVariableScopeTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldNotConflateVariables_InSiblingBlocksWithSameName( CompilerType compiler )
     {
@@ -78,6 +80,7 @@ public class BlockYieldVariableScopeTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void YieldBlock_ShouldNotConflateVariables_WithoutNames( CompilerType compiler )
     {

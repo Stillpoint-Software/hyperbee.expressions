@@ -68,7 +68,7 @@ public class JsonExpression : Expression, IDependencyInjectionExpression
 
         return newInput == InputExpression
             ? this
-            : new JsonExpression( newInput, TargetType );
+            : new JsonExpression( newInput, TargetType ) { _serviceProvider = _serviceProvider };
     }
 
     public void SetServiceProvider( IServiceProvider serviceProvider )

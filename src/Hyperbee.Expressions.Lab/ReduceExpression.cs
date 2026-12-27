@@ -56,7 +56,7 @@ public class ReduceExpression : Expression
     {
         Index = Variable( typeof( int ), "index" );
         Source = Variable( collection.Type, "source" );
-        Body = body( Accumulator, Item, Index, Collection );
+        Body = body( Accumulator, Item, Index, Source );
     }
 
     public ReduceExpression( Expression collection, Expression seed, Expression body ) : this( collection, seed )
@@ -65,16 +65,29 @@ public class ReduceExpression : Expression
         Body = body;
     }
 
+    private ReduceExpression( ReduceExpression reduce, Expression collection, Expression seed, ExpressionVisitor visitor )
+    {
+        Collection = collection;
+        Seed = seed;
+        Accumulator = MapExpression.Renamed( visitor, reduce.Accumulator );
+        Item = MapExpression.Renamed( visitor, reduce.Item );
+        Index = MapExpression.Renamed( visitor, reduce.Index );
+        Source = MapExpression.Renamed( visitor, reduce.Source );
+        Body = visitor.Visit( reduce.Body );
+    }
+
     public override Type Type => Seed.Type;
     public override ExpressionType NodeType => ExpressionType.Extension;
     public override bool CanReduce => true;
 
     public override Expression Reduce()
     {
+        // ForEach declares the item
+
         if ( Source != null && Index != null )
         {
             return Block(
-                [Accumulator, Item, Index, Source],
+                [Accumulator, Index, Source],
                 Assign( Accumulator, Seed ),
                 Assign( Source, Collection ),
                 Assign( Index, Constant( 0 ) ),
@@ -93,7 +106,7 @@ public class ReduceExpression : Expression
         if ( Index != null )
         {
             return Block(
-                [Accumulator, Item, Index],
+                [Accumulator, Index],
                 Assign( Accumulator, Seed ),
                 Assign( Index, Constant( 0 ) ),
                 ForEach(
@@ -109,7 +122,7 @@ public class ReduceExpression : Expression
         }
 
         return Block(
-            [Accumulator, Item],
+            [Accumulator],
             Assign( Accumulator, Seed ),
             ForEach(
                 Collection,
@@ -122,14 +135,12 @@ public class ReduceExpression : Expression
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        var newCollection = visitor.Visit( Collection );
-        var newSeed = visitor.Visit( Seed );
-        var newBody = visitor.Visit( Body );
+        var copy = new ReduceExpression( this, visitor.Visit( Collection ), visitor.Visit( Seed ), visitor );
 
-        if ( newCollection == Collection && newSeed == Seed && newBody == Body )
-            return this;
-
-        return new ReduceExpression( newCollection, newSeed, newBody );
+        return copy.Collection == Collection && copy.Seed == Seed && copy.Accumulator == Accumulator
+            && copy.Item == Item && copy.Index == Index && copy.Source == Source && copy.Body == Body
+            ? this
+            : copy;
     }
 }
 public static partial class ExpressionExtensions

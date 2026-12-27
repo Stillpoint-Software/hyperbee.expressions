@@ -13,6 +13,7 @@ public class ConfigurationExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ConfigurationExpression_ShouldConfigurationSuccessfully_WithConfiguration( CompilerType compiler )
     {

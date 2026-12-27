@@ -12,8 +12,17 @@ namespace Hyperbee.Expressions.Tests;
 public class InjectExpressionTests
 {
     [TestMethod]
+    public void Compile_ShouldSetServiceProvider_InsideADefaultValue()
+    {
+        var expression = Lambda<Func<ITestService>>( Inject<ITestService>( "NoSuchKey", Inject<ITestService>( "TestKey" ) ) );
+
+        Assert.AreEqual( "Hello, World! And Universe!", expression.Compile( GetServiceProvider() )().DoSomething() );
+    }
+
+    [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void InjectExpression_ShouldInjectSuccessfully_WithServiceProvider( CompilerType compiler )
     {
@@ -35,6 +44,7 @@ public class InjectExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void InjectExpression_ShouldInjectSuccessfully_WithKeyedServiceProvider( CompilerType compiler )
     {
@@ -57,6 +67,7 @@ public class InjectExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void InjectExpression_ShouldInjectSuccessfully_WithKeyedFallback( CompilerType compiler )
     {
@@ -81,6 +92,7 @@ public class InjectExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void InjectExpression_ShouldInjectSuccessfully_WithBadKey( CompilerType compiler )
     {

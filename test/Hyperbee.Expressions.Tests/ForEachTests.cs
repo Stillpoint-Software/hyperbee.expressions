@@ -11,6 +11,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldIterateOverCollection( CompilerType compiler )
     {
@@ -37,6 +38,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldBreakOnCondition( CompilerType compiler )
     {
@@ -67,6 +69,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldUseCustomBreakAndContinueLabels( CompilerType compiler )
     {
@@ -107,9 +110,11 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompleterType.Immediate, CompilerType.Fast )]
     [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
     public async Task ForEachExpression_ShouldIterateOverCollection_WithAwaits( CompleterType completer, CompilerType compiler )
     {
@@ -149,6 +154,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldIterateOverCollection_WithYields( CompilerType compiler )
     {
@@ -180,6 +186,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_WhenTheLoopEnds( CompilerType compiler )
     {
@@ -199,6 +206,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_OnBreak( CompilerType compiler )
     {
@@ -222,6 +230,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldNotSkipItems_OnContinue( CompilerType compiler )
     {
@@ -244,6 +253,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_OnReturn( CompilerType compiler )
     {
@@ -263,6 +273,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_OnException( CompilerType compiler )
     {
@@ -282,6 +293,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDisposeEachEnumerator_WhenNested( CompilerType compiler )
     {
@@ -306,6 +318,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldAcceptAnEnumerator_ThatIsNotDisposable( CompilerType compiler )
     {
@@ -324,9 +337,11 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompleterType.Immediate, CompilerType.Fast )]
     [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
     public async Task ForEachExpression_ShouldDispose_WhenTheLoopEnds_WithAwaits( CompleterType completer, CompilerType compiler )
     {
@@ -346,9 +361,11 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompleterType.Immediate, CompilerType.Fast )]
     [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
     public async Task ForEachExpression_ShouldDispose_OnBreak_WithAwaits( CompleterType completer, CompilerType compiler )
     {
@@ -372,9 +389,11 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompleterType.Immediate, CompilerType.Fast )]
     [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
     public async Task ForEachExpression_ShouldDispose_OnGoto_WithAwaits( CompleterType completer, CompilerType compiler )
     {
@@ -400,9 +419,11 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompleterType.Immediate, CompilerType.Fast )]
     [DataRow( CompleterType.Immediate, CompilerType.System )]
+    [DataRow( CompleterType.Immediate, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Immediate, CompilerType.Interpret )]
     [DataRow( CompleterType.Deferred, CompilerType.Fast )]
     [DataRow( CompleterType.Deferred, CompilerType.System )]
+    [DataRow( CompleterType.Deferred, CompilerType.Hyperbee )]
     [DataRow( CompleterType.Deferred, CompilerType.Interpret )]
     public async Task ForEachExpression_ShouldDispose_OnException_WithAwaits( CompleterType completer, CompilerType compiler )
     {
@@ -425,6 +446,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_WhenTheLoopEnds_WithYields( CompilerType compiler )
     {
@@ -442,6 +464,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_OnBreak_WithYields( CompilerType compiler )
     {
@@ -463,6 +486,7 @@ public class ForEachExpressionTests
     [TestMethod]
     [DataRow( CompilerType.Fast )]
     [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
     [DataRow( CompilerType.Interpret )]
     public void ForEachExpression_ShouldDispose_WhenTheCallerStopsEarly_WithYields( CompilerType compiler )
     {
