@@ -808,7 +808,7 @@ public class BlockAsyncTryCatchTests
     }
 
     [TestMethod]
-    public void AsyncBlock_ShouldThrow_WithFaultHandler()
+    public async Task AsyncBlock_ShouldNotRunAFaultHandler_WhenNothingFails()
     {
         // Arrange
         var block = BlockAsync(
@@ -817,7 +817,7 @@ public class BlockAsyncTryCatchTests
                     typeof( void ),
                     Await( AsyncHelper.Completer( Constant( CompleterType.Immediate ), Constant( 1 ) ) )
                 ),
-                Empty()
+                Throw( Constant( new InvalidOperationException( "The fault handler ran." ) ) )
             ),
             Constant( 1 )
         );
@@ -825,7 +825,7 @@ public class BlockAsyncTryCatchTests
         var lambda = Lambda<Func<Task<int>>>( block );
 
         // Act & Assert
-        Assert.ThrowsExactly<InvalidOperationException>( () => lambda.Compile( CompilerType.System ) );
+        Assert.AreEqual( 1, await lambda.Compile( CompilerType.System )() );
     }
 
     // Finally

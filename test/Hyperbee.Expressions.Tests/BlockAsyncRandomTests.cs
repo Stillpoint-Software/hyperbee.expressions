@@ -45,11 +45,36 @@ public class BlockAsyncRandomTests
                 Assert.Fail( $"Seed {seed}: {ex}" );
             }
 
-            Func<EvaluationTrace, Expression> Build( bool canRedeclare ) => trace => new Generator( seed, trace, canRedeclare ).Create();
+            Func<EvaluationTrace, Expression> Build( bool canRedeclare ) => trace => new Generator( seed, trace, canRedeclare, CanFilter( compiler ) ).Create();
         }
     }
 
-    private sealed class Generator( int seed, EvaluationTrace trace, bool canRedeclare )
+    // The enumerable block stops where the plain tree throws, so both run the same finally blocks
+
+    [TestMethod]
+    [DynamicData( nameof( Parts ) )]
+    public async Task Dispose_ShouldRunWhatIsPending_InARandomTree( int part, CompilerType compiler )
+    {
+        for ( var seed = part * SeedsPerPart; seed < (part + 1) * SeedsPerPart; seed++ )
+        {
+            var stop = 1 + seed % 19;
+
+            try
+            {
+                await EvaluationTrace.VerifyDispose( trace => new Generator( seed, trace, canRedeclare: false, canFilter: CanFilter( compiler ) ).Create(), compiler, stop, Reference );
+            }
+            catch ( Exception ex )
+            {
+                Assert.Fail( $"Seed {seed}, stop {stop}: {ex}" );
+            }
+        }
+    }
+
+    // .NET's interpreter skips a filter when an operation with two operands or more fails
+
+    private static bool CanFilter( CompilerType compiler ) => compiler != CompilerType.Interpret;
+
+    private sealed class Generator( int seed, EvaluationTrace trace, bool canRedeclare, bool canFilter )
     {
         private readonly Random _random = new( seed );
         private readonly ParameterExpression[] _variables = [Variable( typeof( int ), "x" ), Variable( typeof( int ), "y" )];
@@ -113,12 +138,12 @@ public class BlockAsyncRandomTests
                 };
             }
 
-            switch ( _random.Next( 36 ) )
+            switch ( _random.Next( 54 ) )
             {
                 case 0 or 1:
                     return Add( Number( depth ), Number( depth ) );
                 case 2:
-                    return Divide( Number( depth ), Number( depth ) ); // may throw
+                    return trace.IsCalm ? Subtract( Number( depth ), Number( depth ) ) : Divide( Number( depth ), Number( depth ) ); // may throw
                 case 3 or 4:
                     return Assign( Any(), Number( depth ) );
                 case 5:
@@ -143,9 +168,9 @@ public class BlockAsyncRandomTests
                 case 15:
                     return TryCatch( Number( depth ), Catch( typeof( DivideByZeroException ), Number( depth ) ) );
                 case 16:
-                    return TryFinally( Number( depth ), Statement( depth ) );
+                    return Finally( Number( depth ), depth );
                 case 17:
-                    return TryCatchFinally( Number( depth ), Statement( depth ), Catch( typeof( InvalidOperationException ), Number( depth ) ) );
+                    return Finally( TryCatch( Number( depth ), Catch( typeof( InvalidOperationException ), Number( depth ) ) ), depth );
                 case 18:
                     return Coalesce( Nullable( depth ), Number( depth ) );
                 case 19:
@@ -175,9 +200,76 @@ public class BlockAsyncRandomTests
                     return MapItems( depth );
                 case 34:
                     return ReduceItems( depth );
+                case 35 or 36:
+                    return TryCatch(
+                        TryCatch( Number( depth ), Catch( trace.AnyException, Block( Statement( depth ), Rethrow( typeof( int ) ) ) ) ),
+                        Catch( typeof( InvalidOperationException ), Number( depth ) ) );
+                case 37:
+                    return Filtered( depth );
+                case 38 or 39:
+                    return JumpBack( depth );
+                case 40 or 41:
+                    return JumpOut( Number( depth ), depth );
+                case 42 or 43 or 44:
+                    var end = Label( typeof( int ), "end" );
+                    return Block(
+                        Finally( Block( IfThen( Test( depth ), Return( end, Number( depth ) ) ), Number( depth ) ), depth ),
+                        Label( end, Number( depth ) ) );
+                case 45:
+                    var caught = Label( "caught" );
+                    return Block(
+                        Finally( TryCatch( Number( depth ), Catch( trace.AnyException, Block( IfThen( Test( depth ), Goto( caught ) ), Number( depth ) ) ) ), depth ),
+                        Statement( depth ),
+                        Label( caught ),
+                        Number( depth ) );
+                case 46:
+                    return Convert( Add( Convert( Number( depth ), typeof( long ) ), Convert( Number( depth ), typeof( long ) ) ), typeof( int ) );
+                case 47:
+                    var pair = Variable( typeof( KeyValuePair<int, object> ), "pair" );
+                    return Block( [pair],
+                        Assign( pair, New( pair.Type.GetConstructors()[0], Number( depth ), Convert( Number( depth ), typeof( object ) ) ) ),
+                        Statement( depth ),
+                        Add( Property( pair, "Key" ), Convert( Property( pair, "Value" ), typeof( int ) ) ) );
+                case 48 or 49:
+                    return Block( IfThenElse( Test( depth ), Statement( depth ), Finally( Statement( depth ), depth ) ), Number( depth ) );
                 default:
                     return Chance( 4 ) ? trace.Fail() : trace.RunOf( Step(), Number( depth ) );
             }
+        }
+
+        // What a finally does is not stopped, because an enumerable that is disposed runs it to its end
+
+        private Expression Finally( Expression body, int depth ) => TryFinally( body, trace.Calm( () => Statement( depth ) ) );
+
+        private Expression Filtered( int depth )
+        {
+            var error = Variable( trace.AnyException, "error" );
+            var length = Property( Property( error, "Message" ), "Length" );
+
+            var body = Number( depth );
+            var handler = Add( Number( depth ), length );
+            var filter = LessThan( length, Constant( Chance( 2 ) ? 10 : 1000 ) );
+
+            return TryCatch( body, Catch( error, handler, canFilter ? filter : null ) );
+        }
+
+        private Expression JumpBack( int depth )
+        {
+            var count = Variable( typeof( int ), "count" );
+            var again = Label( "again" );
+
+            return Block( [count],
+                Assign( count, Constant( 0 ) ),
+                Label( again ),
+                Statement( depth ),
+                IfThen( AndAlso( LessThan( PreIncrementAssign( count ), Constant( 3 ) ), Test( depth ) ), Goto( again ) ),
+                Number( depth ) );
+        }
+
+        private Expression JumpOut( Expression value, int depth )
+        {
+            var end = Label( typeof( int ), "end" );
+            return Block( IfThen( Test( depth ), Return( end, value ) ), Statement( depth ), Label( end, Number( depth ) ) );
         }
 
         private Expression Loop( int depth )

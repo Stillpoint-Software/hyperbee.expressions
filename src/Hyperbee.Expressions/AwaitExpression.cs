@@ -42,7 +42,7 @@ public class AwaitExpression : Expression
 
             var genericTypeDef = awaitableType.GetGenericTypeDefinition();
 
-            if ( genericTypeDef.IsSubclassOf( typeof( Task ) ) || genericTypeDef.IsSubclassOf( typeof( ValueTask ) ) )
+            if ( genericTypeDef == typeof( Task<> ) || genericTypeDef == typeof( ValueTask<> ) )
             {
                 return awaitableType.GetGenericArguments()[0];
             }

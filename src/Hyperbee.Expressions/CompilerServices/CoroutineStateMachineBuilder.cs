@@ -143,8 +143,9 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
         var expressions = firstScope.GetExpressions( context );
         var hoistingVisitor = new HoistingVisitor( stateMachineInfo.StateMachine, context.VariableFields, context.ExternVariables );
 
-        var bodyExpressions = new List<Expression>( expressions.Count + antecedents.Length + 1 )
+        var bodyExpressions = new List<Expression>( expressions.Count + antecedents.Length + 2 )
         {
+            hoistingVisitor.Visit( JumpTableBuilder.BuildDispose( firstScope, stateMachineInfo ) ),
             hoistingVisitor.Visit( jumpTable )
         };
 

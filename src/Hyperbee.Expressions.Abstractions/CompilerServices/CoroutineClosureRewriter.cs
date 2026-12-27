@@ -16,8 +16,9 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// machine can hold the cell in a field and stay closed. The cell is an ordinary variable to
 /// the enclosing compiler, so this works the same under any of them.
 ///
-/// Only variables with a single declaration site are rewritten. Anything else is left alone
-/// and takes the original path, which is slower but correct.
+/// A variable that is declared in more than one place gets a variable of its own for each of
+/// them first. One that an extension declares is left alone and takes the original path, which
+/// is slower but correct.
 /// </remarks>
 public static class CoroutineClosureRewriter
 {
@@ -33,7 +34,13 @@ public static class CoroutineClosureRewriter
         if ( lambda is null )
             throw new ArgumentNullException( nameof( lambda ) );
 
-        var shared = SharedVariableScanner.Find( lambda );
+        var shared = SharedVariableScanner.Find( lambda, out var redeclared );
+
+        if ( redeclared.Count > 0 )
+        {
+            lambda = (LambdaExpression) new RedeclarationRewriter( redeclared ).Visit( lambda );
+            shared = SharedVariableScanner.Find( lambda, out _ );
+        }
 
         if ( shared.Count == 0 )
             return lambda;
@@ -64,6 +71,75 @@ public static class CoroutineClosureRewriter
     public static Expression<TDelegate> Rewrite<TDelegate>( Expression<TDelegate> lambda )
     {
         return (Expression<TDelegate>) Rewrite( (LambdaExpression) lambda );
+    }
+
+    // Gives a variable that is declared more than once a new variable at each declaration after
+    // the first. What reads it gets the one of the scope that it is in.
+
+    private sealed class RedeclarationRewriter( HashSet<ParameterExpression> redeclared ) : ExpressionVisitor
+    {
+        private readonly HashSet<ParameterExpression> _declared = [];
+
+        private Dictionary<ParameterExpression, ParameterExpression> _names = [];
+
+        protected override Expression VisitParameter( ParameterExpression node ) => _names.TryGetValue( node, out var name ) ? name : node;
+
+        protected override Expression VisitBlock( BlockExpression node ) =>
+            Declare( node.Variables, variables => variables == null ? base.VisitBlock( node ) : Block( node.Type, variables, Visit( node.Expressions ) ) );
+
+        protected override Expression VisitLambda<T>( Expression<T> node ) =>
+            Declare( node.Parameters, parameters => parameters == null
+                ? base.VisitLambda( node )
+                : Lambda( node.Type, Visit( node.Body ), node.Name, node.TailCall, parameters ) );
+
+        protected override CatchBlock VisitCatchBlock( CatchBlock node ) => node.Variable == null
+            ? base.VisitCatchBlock( node )
+            : Declare( [node.Variable], variables => variables == null
+                ? base.VisitCatchBlock( node )
+                : MakeCatchBlock( node.Test, variables[0], Visit( node.Body ), Visit( node.Filter ) ) );
+
+        protected override Expression VisitExtension( Expression node ) => node is ICoroutineBoundary boundary
+            ? Declare( boundary.Variables, variables => boundary.Update(
+                variables == null ? boundary.Variables : new System.Collections.ObjectModel.ReadOnlyCollection<ParameterExpression>( variables ),
+                Visit( boundary.Expressions ) ) )
+            : base.VisitExtension( node );
+
+        // Passes null when the scope keeps its variables
+
+        private T Declare<T>( IReadOnlyList<ParameterExpression> variables, Func<ParameterExpression[], T> create )
+        {
+            var outer = _names;
+            ParameterExpression[] renamed = null;
+
+            for ( var index = 0; index < variables.Count; index++ )
+            {
+                var variable = variables[index];
+
+                if ( !redeclared.Contains( variable ) )
+                    continue;
+
+                if ( ReferenceEquals( _names, outer ) )
+                    _names = new Dictionary<ParameterExpression, ParameterExpression>( outer );
+
+                if ( _declared.Add( variable ) )
+                {
+                    _names[variable] = variable;
+                    continue;
+                }
+
+                renamed ??= [.. variables];
+                renamed[index] = _names[variable] = Parameter( variable.IsByRef ? variable.Type.MakeByRefType() : variable.Type, variable.Name );
+            }
+
+            try
+            {
+                return create( renamed );
+            }
+            finally
+            {
+                _names = outer;
+            }
+        }
     }
 
     private sealed class Rewriter( Dictionary<ParameterExpression, ParameterExpression> boxes ) : ExpressionVisitor
@@ -285,7 +361,7 @@ public static class CoroutineClosureRewriter
         private readonly Dictionary<ParameterExpression, int> _declarations = [];
         private readonly HashSet<ParameterExpression> _declaredByExtensions = [];
 
-        public static HashSet<ParameterExpression> Find( LambdaExpression lambda )
+        public static HashSet<ParameterExpression> Find( LambdaExpression lambda, out HashSet<ParameterExpression> redeclared )
         {
             var scanner = new SharedVariableScanner();
 
@@ -295,6 +371,10 @@ public static class CoroutineClosureRewriter
             }
 
             scanner.Visit( lambda.Body );
+
+            redeclared = [.. scanner._candidates.Where( variable =>
+                scanner._declarations.TryGetValue( variable, out var count ) && count > 1
+                && !scanner._declaredByExtensions.Contains( variable ) )];
 
             // Only a variable with a single declaration site can be replaced by a cell
             // without changing which scope the declaration belongs to. An extension takes

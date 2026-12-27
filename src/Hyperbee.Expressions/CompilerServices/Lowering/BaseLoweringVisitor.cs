@@ -15,6 +15,18 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
     // The finally blocks a disposing resume still owes, innermost last.
     private readonly Stack<StateNode> _enclosingFinally = new();
 
+    private int _finallyDepth;
+
+    /// <summary>
+    /// The finally that has to run first when the machine is disposed at this point.
+    /// </summary>
+    protected StateNode PendingFinally => _enclosingFinally.Count > 0 ? _enclosingFinally.Peek() : null;
+
+    /// <summary>
+    /// Whether this point is in a finally block.
+    /// </summary>
+    protected bool IsInFinally => _finallyDepth > 0;
+
     /// <summary>
     /// What a finally state does once it has run while the machine is being disposed: hand
     /// off to the next finally out, or leave the machine.
@@ -32,9 +44,7 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
             info.DisposingField,
             enclosingFinally != null
                 ? Expression.Goto( enclosingFinally.NodeLabel )
-                : Expression.Block(
-                    Expression.Assign( info.Success, Expression.Constant( true ) ),
-                    Expression.Return( info.ExitLabel, Expression.Constant( false ), typeof( bool ) ) ) );
+                : JumpTableBuilder.Leave( info ) );
     }
     protected VariableResolver VariableResolver;
 
@@ -304,9 +314,6 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
         if ( !RequiresLowering( node ) )
             return VariableResolver.Resolve( node );
 
-        if ( node.Fault != null )
-            throw new LoweringException( "Fault handlers are not supported when lowering a try expression." );
-
         var joinState = States.EnterGroup( out var sourceState );
 
         // A finally re-points joinState at the finally state, but the group still falls
@@ -326,16 +333,20 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
         // The finally a disposing resume should run before leaving, if this try is nested
         // inside one that has a finally of its own.
 
-        var enclosingFinally = _enclosingFinally.Count > 0 ? _enclosingFinally.Peek() : null;
+        var enclosingFinally = PendingFinally;
 
         if ( node.Finally != null )
         {
+            _finallyDepth++;
             finalExpression = VisitBranch( node.Finally, joinState );
+            _finallyDepth--;
 
             // Reached only while disposing, where falling through to the code after the try
             // would run body the caller abandoned. Leave, or hand off to the next finally out.
+            // Inside another finally there is nothing to leave, because that one runs to its end.
 
-            finalExpression.Guard = context => DisposeGuard( context, enclosingFinally );
+            if ( !IsInFinally )
+                States.TailState.Guard = context => DisposeGuard( context, enclosingFinally );
 
             // Lowering turns the try into a `catch-all` that records the exception and
             // dispatches to the finally state. Nothing else re-throws, so an exception
@@ -353,8 +364,8 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
 
         var nodeScope = States.EnterTryScope();
 
-        // A resume that lands in this region while disposing goes to this try's finally, or
-        // past it to the next one out when this try has none of its own.
+        // Disposing in the body or in a handler goes to this try's finally, or past it to the
+        // next one out when this try has none of its own.
 
         _enclosingFinally.Push( finalExpression ?? enclosingFinally );
 
@@ -364,12 +375,9 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
             ExceptionVariable = exceptionVariable,
             TryNode = VisitBranch( node.Body, joinState, resultVariable ),
             FinallyNode = finalExpression,
-            DisposeNode = finalExpression ?? enclosingFinally,
             StateScope = nodeScope,
             Scopes = States.Scopes
         };
-
-        _enclosingFinally.Pop();
 
         States.ExitTryScope();
 
@@ -428,6 +436,8 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
                 VisitBranch( catchBody, joinState, resultVariable ),
                 catchState );
         }
+
+        _enclosingFinally.Pop();
 
         sourceState.Result.Variable = resultVariable;
         joinState.Result.Value = resultVariable;

@@ -105,5 +105,6 @@ and `ConfigurationExpression`), sets the provider on each, then compiles the res
   by `Compile(serviceProvider)` to find all nodes that need a provider.
 - If no `IServiceProvider` is set and no `defaultValue` is provided, accessing the service at runtime
   throws `InvalidOperationException`.
+- The type can be a struct, and `defaultValue` can have any type that is assignable to the service type.
 - See [Configuration Value](configuration-value.md) for `IConfiguration` access.
 - See [Dependency Injection](../configuration/dependency-injection.md) for the full DI compilation pattern.

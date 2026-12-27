@@ -99,3 +99,6 @@ the last expression produces a value of type `T`.
 - Nested `AsyncBlockExpression` blocks are supported -- each generates its own state machine.
 - See [ExpressionRuntimeOptions](../configuration/runtime-options.md) for configuration options.
 - See [Await](await.md) for the `Await` factory method.
+- A `Span<T>` or another `ref struct` variable can't keep its value across an `Await`, as in C#. Lowering
+  fails with an error that names the variable. The same holds for a `Yield` in an enumerable block.
+- The filter of a `Catch` can't contain an `Await`, as in C#.

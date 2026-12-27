@@ -9,11 +9,6 @@ internal class TryCatchTransition : Transition
     public StateNode TryNode { get; set; }
     public StateNode FinallyNode { get; set; }
 
-    // Where a resume that lands in this region while disposing should go: this try's
-    // finally, or the nearest enclosing one when this try has none.
-
-    public StateNode DisposeNode { get; set; }
-
     public Expression TryStateVariable { get; set; }
     public Expression ExceptionVariable { get; set; }
 
@@ -43,6 +38,9 @@ internal class TryCatchTransition : Transition
 
             MapCatchBlock( context.StateNode.StateOrder, out var catches, out var switchCases );
 
+            if ( CanFinallyThrowHere( context ) )
+                catches = [CreateDisposeCatch( (EnumerableStateMachineInfo) context.StateMachineInfo ), .. catches];
+
             // The dispatch variables are state-machine fields, so they survive across
             // states and across iterations. Reset them on every entry into the region.
             //
@@ -55,7 +53,7 @@ internal class TryCatchTransition : Transition
             // because the outer table routes a whole subtree to its entry, and that region's
             // finally has to run before this one's.
 
-            var disposeCheck = BuildDisposeCheck( context );
+            var disposeCheck = JumpTableBuilder.BuildDispose( StateScope, context.StateMachineInfo );
 
             return [
                 Label( StateScope.InitialLabel ),
@@ -76,26 +74,41 @@ internal class TryCatchTransition : Transition
         }
     }
 
-    private Expression BuildDisposeCheck( StateMachineContext context )
+    // A finally that throws while the machine is disposed ends it. A handler around that finally
+    // would take the exception and run on, in code that the caller abandoned.
+
+    private CatchBlock CreateDisposeCatch( EnumerableStateMachineInfo info )
     {
-        if ( DisposeNode == null || context.StateMachineInfo is not EnumerableStateMachineInfo enumerableInfo )
-            return Empty();
+        var thrown = Parameter( typeof( Exception ), "__thrown<>" );
 
-        var jumpCases = StateScope.JumpCases;
+        return MakeCatchBlock(
+            typeof( Exception ),
+            thrown,
+            FinallyNode != null ? CaptureUnhandled( thrown ) : Rethrow(),
+            info.DisposingField );
+    }
 
-        if ( jumpCases.Count == 0 )
-            return Empty();
+    // Records an exception that no handler took, and dispatches to the finally state, which
+    // throws it again once it has run.
 
-        var cases = new SwitchCase[jumpCases.Count];
+    private Expression CaptureUnhandled( ParameterExpression exception ) => Block(
+        typeof( void ),
+        Assign( ExceptionVariable, Call( ReflectionHelper.ExceptionDispatchInfoCapture, exception ) ),
+        Assign( TryStateVariable, Constant( CatchBlocks.Count + 1 ) ) );
 
-        for ( var index = 0; index < jumpCases.Count; index++ )
+    private bool CanFinallyThrowHere( StateMachineContext context )
+    {
+        return CatchBlocks.Count > 0
+            && context.StateMachineInfo is EnumerableStateMachineInfo
+            && Scopes.Any( scope => IsHere( scope ) && scope.States.Any( state => state.Guard != null ) );
+
+        bool IsHere( StateContext.Scope scope )
         {
-            cases[index] = SwitchCase( Goto( DisposeNode.NodeLabel ), Constant( jumpCases[index].StateId ) );
-        }
+            while ( scope != null && scope != StateScope )
+                scope = scope.Parent;
 
-        return IfThen(
-            enumerableInfo.DisposingField,
-            Switch( enumerableInfo.StateField, cases ) );
+            return scope != null;
+        }
     }
 
     internal override void Optimize( HashSet<LabelTarget> references )
@@ -138,14 +151,7 @@ internal class TryCatchTransition : Transition
 
         var unhandled = Parameter( typeof( Exception ), "__unhandled<>" );
 
-        catches[^1] = Catch(
-            unhandled,
-            Block(
-                typeof( void ),
-                Assign( ExceptionVariable, Call( ReflectionHelper.ExceptionDispatchInfoCapture, unhandled ) ),
-                Assign( TryStateVariable, Constant( catches.Length ) )
-            )
-        );
+        catches[^1] = Catch( unhandled, CaptureUnhandled( unhandled ) );
 
         switchCases[^1] = SwitchCase(
             Goto( FinallyNode.NodeLabel ),

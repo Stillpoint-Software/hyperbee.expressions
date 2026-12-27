@@ -88,7 +88,7 @@ public class ForEachExpression : Expression
                 Call( enumerator, MoveNextMethod! ),
                 Block(
                     [Element],
-                    Assign( Element, Convert( Call( enumerator, GetCurrentMethod! ), Element.Type ) ),
+                    Assign( Element, ConvertItem( Call( enumerator, GetCurrentMethod! ), Collection.Type, Element.Type ) ),
                     Body
                 ),
                 Break( BreakLabel )
@@ -112,6 +112,30 @@ public class ForEachExpression : Expression
             Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
             TryFinally( loop, dispose )
         );
+    }
+
+    // An item arrives as an object, and unboxing it does not convert it. So one of another type
+    // than the element is unboxed as the type that the collection has, and then converted, as C# does.
+
+    private static Expression ConvertItem( Expression item, Type collectionType, Type elementType )
+    {
+        var itemTypes = collectionType.GetInterfaces()
+            .Append( collectionType )
+            .Where( type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof( IEnumerable<> ) )
+            .Select( type => type.GetGenericArguments()[0] )
+            .ToArray();
+
+        if ( itemTypes.Length != 1 || elementType.IsAssignableFrom( itemTypes[0] ) )
+            return Convert( item, elementType );
+
+        try
+        {
+            return Convert( Convert( item, itemTypes[0] ), elementType );
+        }
+        catch ( InvalidOperationException ) // no conversion is defined, but an item can still be of the type
+        {
+            return Convert( item, elementType );
+        }
     }
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
