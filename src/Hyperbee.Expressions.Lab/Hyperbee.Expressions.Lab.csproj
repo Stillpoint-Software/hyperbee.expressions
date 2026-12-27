@@ -17,6 +17,11 @@
     <DefineConstants>$(DefineConstants);FAST_COMPILER</DefineConstants>
   </PropertyGroup>
 
+  <!-- An internal helper that both libraries use. Linked, because their other internals have the same names. -->
+  <ItemGroup>
+    <Compile Include="..\Hyperbee.Expressions\CompilerServices\DeclaredScope.cs" Link="Internal\DeclaredScope.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Remove="C:\Developer\Stillpoint\hyperbee.expressions\assets\icon.png" />
   </ItemGroup>

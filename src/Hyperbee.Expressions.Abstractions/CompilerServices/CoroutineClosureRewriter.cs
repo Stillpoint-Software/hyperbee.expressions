@@ -346,8 +346,14 @@ public static class CoroutineClosureRewriter
             {
                 Declare( boundary.Variables );
                 Collect( boundary.Variables, boundary.Expressions );
+
+                // Not through the node, which shows its variables in a block, so they would count twice
+
+                Visit( boundary.Expressions );
+                return node;
             }
-            else if ( node.CanReduce )
+
+            if ( node.CanReduce )
             {
                 ExtensionDeclarationScanner.Find( node, _declaredByExtensions );
             }
@@ -423,6 +429,11 @@ public static class CoroutineClosureRewriter
         {
             if ( node != null )
                 children.Add( node );
+
+            // An extension that declares variables shows its children in a block that it makes for a visitor
+
+            if ( node is BlockExpression block )
+                children.UnionWith( block.Expressions );
 
             return node;
         }

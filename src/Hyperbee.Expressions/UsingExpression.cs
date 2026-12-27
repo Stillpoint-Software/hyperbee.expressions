@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 
 namespace Hyperbee.Expressions;
 
@@ -48,18 +49,11 @@ public class UsingExpression : Expression
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
     {
-        var newDisposeVariable = DisposeVariable != null
-            ? visitor.VisitAndConvert( DisposeVariable, nameof( VisitChildren ) )
-            : null;
+        var (variables, children) = DeclaredScope.Visit( visitor, [DisposeVariable], Disposable, Body );
 
-        var newDisposable = visitor.Visit( Disposable );
-        var newBody = visitor.Visit( Body );
-
-        if ( newDisposeVariable == DisposeVariable && newDisposable == Disposable && newBody == Body )
-            return this;
-
-        return new UsingExpression( newDisposeVariable, newDisposable, newBody );
-
+        return variables[0] == DisposeVariable && children[0] == Disposable && children[1] == Body
+            ? this
+            : new UsingExpression( variables[0], children[0], children[1] );
     }
 }
 

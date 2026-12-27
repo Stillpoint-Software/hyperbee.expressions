@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 using Hyperbee.Expressions.Lab.Internal;
 using static Hyperbee.Expressions.ExpressionExtensions;
 
@@ -70,16 +71,14 @@ public class MapExpression : Expression
         Collection = collection;
         ResultType = map.ResultType;
         ResultList = map.ResultList;
-        Item = Renamed( visitor, map.Item );
-        Index = Renamed( visitor, map.Index );
-        Source = Renamed( visitor, map.Source );
-        Body = visitor.Visit( map.Body );
+
+        // The body refers to these variables, so a copy keeps them, or has what the visitor renamed them to
+
+        var (variables, children) = DeclaredScope.Visit( visitor, [map.Item, map.Index, map.Source], map.Body );
+
+        (Item, Index, Source) = (variables[0], variables[1], variables[2]);
+        Body = children[0];
     }
-
-    // The body refers to these variables, so a copy keeps them, or has what the visitor renamed them to
-
-    internal static ParameterExpression Renamed( ExpressionVisitor visitor, ParameterExpression variable ) =>
-        visitor.Visit( variable ) as ParameterExpression ?? variable;
 
     public override ExpressionType NodeType => ExpressionType.Extension;
     public override Type Type => typeof( List<> ).MakeGenericType( ResultType );
