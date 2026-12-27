@@ -33,7 +33,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// does.
 /// </para>
 /// </remarks>
-internal sealed class JumpRewriter : ExpressionVisitor
+internal sealed class JumpRewriter : DeepVisitor
 {
     private readonly Func<Expression, bool> _isRelevant;
     private readonly HashSet<LabelTarget> _labels;
@@ -252,7 +252,7 @@ internal sealed class JumpRewriter : ExpressionVisitor
         ParameterExpression pending,
         LabelTarget end,
         List<Exit> exits,
-        Func<LabelTarget, bool> isLabel ) : ExpressionVisitor
+        Func<LabelTarget, bool> isLabel ) : DeepVisitor
     {
         protected override Expression VisitGoto( GotoExpression node )
         {
@@ -290,7 +290,7 @@ internal sealed class JumpRewriter : ExpressionVisitor
     /// <summary>
     /// Finds the labels that expressions define.
     /// </summary>
-    private sealed class LabelCollector( Func<Expression, bool> isRelevant ) : ExpressionVisitor
+    private sealed class LabelCollector( Func<Expression, bool> isRelevant ) : DeepVisitor
     {
         private readonly HashSet<LabelTarget> _defined = [];
 
@@ -333,7 +333,7 @@ internal sealed class JumpRewriter : ExpressionVisitor
     /// Reduces the extensions that will be lowered or hold a jump, so that the loops, labels and
     /// tries they stand for can be seen.
     /// </summary>
-    private sealed class Reducer( Func<Expression, bool> isRelevant ) : ExpressionVisitor
+    private sealed class Reducer( Func<Expression, bool> isRelevant ) : DeepVisitor
     {
         protected override Expression VisitExtension( Expression node )
         {

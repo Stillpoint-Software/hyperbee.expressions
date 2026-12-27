@@ -76,7 +76,7 @@ public static class CoroutineClosureRewriter
     // Gives a variable that is declared more than once a new variable at each declaration after
     // the first. What reads it gets the one of the scope that it is in.
 
-    private sealed class RedeclarationRewriter( HashSet<ParameterExpression> redeclared ) : ExpressionVisitor
+    private sealed class RedeclarationRewriter( HashSet<ParameterExpression> redeclared ) : DeepVisitor
     {
         private readonly HashSet<ParameterExpression> _declared = [];
 
@@ -142,7 +142,7 @@ public static class CoroutineClosureRewriter
         }
     }
 
-    private sealed class Rewriter( Dictionary<ParameterExpression, ParameterExpression> boxes ) : ExpressionVisitor
+    private sealed class Rewriter( Dictionary<ParameterExpression, ParameterExpression> boxes ) : DeepVisitor
     {
         public static Expression DeclareCells(
             IReadOnlyList<ParameterExpression> variables,
@@ -355,7 +355,7 @@ public static class CoroutineClosureRewriter
         }
     }
 
-    private sealed class SharedVariableScanner : ExpressionVisitor
+    private sealed class SharedVariableScanner : DeepVisitor
     {
         private readonly HashSet<ParameterExpression> _candidates = [];
         private readonly Dictionary<ParameterExpression, int> _declarations = [];
@@ -455,7 +455,7 @@ public static class CoroutineClosureRewriter
     // Finds the variables that an extension declares itself. They show only in its reduced
     // form, which also holds the expressions the extension was given. Those are not searched.
 
-    private sealed class ExtensionDeclarationScanner( HashSet<Expression> given, HashSet<ParameterExpression> declared ) : ExpressionVisitor
+    private sealed class ExtensionDeclarationScanner( HashSet<Expression> given, HashSet<ParameterExpression> declared ) : DeepVisitor
     {
         public static void Find( Expression extension, HashSet<ParameterExpression> declared )
         {
@@ -501,7 +501,7 @@ public static class CoroutineClosureRewriter
         }
     }
 
-    private sealed class ChildCollector( HashSet<Expression> children ) : ExpressionVisitor
+    private sealed class ChildCollector( HashSet<Expression> children ) : DeepVisitor
     {
         public void VisitChildrenOf( Expression extension ) => base.VisitExtension( extension );
 

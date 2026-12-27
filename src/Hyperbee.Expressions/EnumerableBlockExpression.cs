@@ -153,7 +153,7 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         return YieldTypeVisitor.Find( Expressions );
     }
 
-    private sealed class YieldTypeVisitor : ExpressionVisitor
+    private sealed class YieldTypeVisitor : DeepVisitor
     {
         // The visitor carries the type it found, so an instance is used per search. A
         // shared instance would leak the type it resolved into the next block, and a

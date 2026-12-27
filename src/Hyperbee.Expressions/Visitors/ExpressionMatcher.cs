@@ -1,8 +1,9 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 
 namespace Hyperbee.Expressions.Visitors;
 
-internal class ExpressionMatcher : ExpressionVisitor
+internal class ExpressionMatcher : DeepVisitor
 {
     private readonly Dictionary<Expression, int> _countDictionary = [];
     private readonly Func<Expression, bool> _matchPredicate;

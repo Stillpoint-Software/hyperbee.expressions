@@ -98,7 +98,7 @@ internal static class HoistedVariables
 // hoisted variable (blocks, catch blocks, lambdas, and nested coroutine blocks) introduce
 // a new scope, so the variable is shadowed for the duration of that subtree.
 
-internal sealed class HoistingVisitor : ExpressionVisitor
+internal sealed class HoistingVisitor : DeepVisitor
 {
     private readonly Dictionary<ParameterExpression, Expression> _fieldMembers;
     // A variable shadowed more than once is unshadowed in the same order, so the depth is a

@@ -6,7 +6,7 @@ using Hyperbee.Expressions.Visitors;
 
 namespace Hyperbee.Expressions.CompilerServices.Lowering;
 
-internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
+internal abstract class BaseLoweringVisitor<TInfo> : DeepVisitor
     where TInfo : LoweringInfo
 {
     protected readonly StateContext States = new( 4 );
@@ -476,7 +476,7 @@ internal abstract class BaseLoweringVisitor<TInfo> : ExpressionVisitor
     // be rewritten to throw the caught exception explicitly. ExceptionDispatchInfo is used
     // to preserve the original stack trace, which throwing the exception again would reset.
 
-    private sealed class RethrowRewriter( Func<ParameterExpression> caughtVariable ) : ExpressionVisitor
+    private sealed class RethrowRewriter( Func<ParameterExpression> caughtVariable ) : DeepVisitor
     {
         public static Expression Rewrite( Expression body, Func<ParameterExpression> caughtVariable )
         {

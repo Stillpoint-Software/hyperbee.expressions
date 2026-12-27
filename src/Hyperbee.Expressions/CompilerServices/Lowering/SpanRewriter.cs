@@ -12,7 +12,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// statements that use the variable get a block of their own that declares it. Nothing suspends
 /// in that block, which lowering then leaves alone. As in C#, a span can't be kept across an await.
 /// </remarks>
-internal sealed class SpanRewriter : ExpressionVisitor, ITracksDeclarations
+internal sealed class SpanRewriter : DeepVisitor, ITracksDeclarations
 {
     private readonly ExpressionMatcher _matcher;
 

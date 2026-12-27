@@ -11,7 +11,7 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// variable of the body, or a body that uses one from around it, needs a delegate instead:
 /// there the compiler shares the variable as it does for any nested lambda.
 /// </remarks>
-internal sealed class SharedVariableScanner : ExpressionVisitor
+internal sealed class SharedVariableScanner : DeepVisitor
 {
     private bool _found;
 

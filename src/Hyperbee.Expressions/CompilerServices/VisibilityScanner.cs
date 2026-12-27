@@ -13,7 +13,7 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// exemption, so a coroutine whose body reaches a non-public member keeps the delegate form.
 /// Emitting into the type is an optimization; it must never narrow what compiles.
 /// </remarks>
-internal sealed class VisibilityScanner : ExpressionVisitor
+internal sealed class VisibilityScanner : DeepVisitor
 {
     private bool _found;
 

@@ -12,7 +12,7 @@ namespace Hyperbee.Expressions.CompilerServices;
 // Scopes are tracked, because the same variable object may be declared by a block inside the
 // expression and still be used outside of that block, where it is the enclosing one.
 
-internal sealed class FreeVariableScanner : ExpressionVisitor
+internal sealed class FreeVariableScanner : DeepVisitor
 {
     // How many of the scopes that the visitor is in declare a variable
 

@@ -27,7 +27,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// a ? await x : false
 /// </code>
 /// </remarks>
-internal sealed class OperandRewriter : ExpressionVisitor
+internal sealed class OperandRewriter : DeepVisitor
 {
     private readonly SuspensionMatcher _matcher;
 
@@ -286,9 +286,15 @@ internal sealed class OperandRewriter : ExpressionVisitor
 
     // Operands. Each has the values that it evaluates, and is built again from the saved ones.
 
+    // They can nest as deep as the tree, and do not go through Visit, so each step checks the stack.
+
     private readonly record struct Operand( Expression[] Values, Func<Expression[], Expression> Build );
 
-    private Operand Value( Expression node )
+    private Operand Value( Expression node ) => StackGuard.HasRoom ? CreateValue( node ) : OnNewStack( CreateValue, node );
+
+    private static T OnNewStack<T>( Func<Expression, T> create, Expression node ) => StackGuard.Run( () => create( node ) );
+
+    private Operand CreateValue( Expression node )
     {
         // No field can hold a span, so what it is made from is saved in its place
 
@@ -316,7 +322,9 @@ internal sealed class OperandRewriter : ExpressionVisitor
     // Something that is written to or passed by reference. A copy would take the change, so only
     // what leads to it is saved.
 
-    private Operand Place( Expression node )
+    private Operand Place( Expression node ) => StackGuard.HasRoom ? CreatePlace( node ) : OnNewStack( CreatePlace, node );
+
+    private Operand CreatePlace( Expression node )
     {
         switch ( node )
         {
@@ -371,12 +379,18 @@ internal sealed class OperandRewriter : ExpressionVisitor
             {
                 var count = operands[index].Values.Length;
 
-                parts[index] = operands[index].Build( values[start..(start + count)] );
+                parts[index] = Build( operands[index], values[start..(start + count)] );
                 start += count;
             }
 
             return build( parts );
         } );
+
+        static Expression Build( Operand operand, Expression[] values ) =>
+            StackGuard.HasRoom ? operand.Build( values ) : BuildOnNewStack( operand, values );
+
+        static Expression BuildOnNewStack( Operand operand, Expression[] values ) =>
+            StackGuard.Run( () => operand.Build( values ) );
     }
 
     private Expression Save( Expression node, Operand[] operands, Func<Expression[], Expression> build )
