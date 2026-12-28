@@ -24,7 +24,7 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 /// would become a field again.
 /// </para>
 /// </remarks>
-internal sealed class CellRewriter : ExpressionVisitor, ITracksDeclarations
+internal sealed class CellRewriter : DeepVisitor, ITracksDeclarations
 {
     private readonly ExpressionMatcher _matcher;
     private readonly HashSet<ParameterExpression> _kept;
@@ -224,7 +224,7 @@ internal sealed class CellRewriter : ExpressionVisitor, ITracksDeclarations
     /// <summary>
     /// Finds the variables that are used by something that can outlive the block they are in.
     /// </summary>
-    private sealed class KeptVariableScanner : ExpressionVisitor
+    private sealed class KeptVariableScanner : DeepVisitor
     {
         private readonly HashSet<ParameterExpression> _found = [];
 

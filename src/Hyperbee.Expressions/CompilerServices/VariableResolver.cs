@@ -6,7 +6,7 @@ using static System.Linq.Expressions.Expression;
 
 namespace Hyperbee.Expressions.CompilerServices;
 
-internal sealed class VariableResolver : ExpressionVisitor
+internal sealed class VariableResolver : DeepVisitor
 {
     private static class VariableName
     {

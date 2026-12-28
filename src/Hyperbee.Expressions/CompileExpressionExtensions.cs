@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Hyperbee.Expressions.CompilerServices;
 using Hyperbee.Expressions.Internal;
 
 namespace Hyperbee.Expressions;
@@ -33,7 +34,7 @@ public static partial class ExpressionExtensions
             : throw new InvalidOperationException( "Failed to compile expression." );
     }
 
-    private class ServiceSetter( IServiceProvider serviceProvider ) : ExpressionVisitor
+    private class ServiceSetter( IServiceProvider serviceProvider ) : DeepVisitor
     {
         protected override Expression VisitExtension( Expression node )
         {

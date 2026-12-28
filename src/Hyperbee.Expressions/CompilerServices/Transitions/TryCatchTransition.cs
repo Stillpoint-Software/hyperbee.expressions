@@ -207,7 +207,7 @@ internal class TryCatchTransition : Transition
     // Rebinds the hoisted catch variable to the generated catch parameter. A filter runs
     // before the catch body, so it cannot read the hoisted variable.
 
-    private sealed class ParameterReplacer( ParameterExpression target, ParameterExpression replacement ) : ExpressionVisitor
+    private sealed class ParameterReplacer( ParameterExpression target, ParameterExpression replacement ) : DeepVisitor
     {
         public static Expression Replace( Expression node, ParameterExpression target, ParameterExpression replacement )
         {
