@@ -68,8 +68,6 @@ public class QuotedLambdaTests
     [DynamicData( nameof( Data ) )]
     public void Quote_ShouldKeepTheExpression_WhenItSharesAVariable( string name, CompilerType compiler )
     {
-        HyperbeeCompilerVersion.SkipBefore( "1.7.11", compiler, "a quoted lambda cannot read a variable from around it." );
-
         var (build, expected) = Cases[name];
         var outer = Variable( typeof( int ), "outer" );
 

@@ -91,8 +91,6 @@ public class DeepTreeTests
     [DynamicData( nameof( Data ) )]
     public void Compile_ShouldFollowADeepTree( string chain, CompilerType compiler )
     {
-        HyperbeeCompilerVersion.SkipBefore( "1.7.12", compiler, "A deep tree overflows the stack." );
-
         ChildProcess.Run( nameof( DeepTreeTests ), chain, compiler.ToString() );
     }
 
