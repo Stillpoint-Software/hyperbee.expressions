@@ -337,9 +337,6 @@ public class LoopVariableTests
         if ( Gaps.TryGetValue( (name, compiler), out var gap ) )
             Assert.Inconclusive( gap );
 
-        if ( name is "async foreach, conversion reads the variable" or "async foreach, quoted lambda" )
-            HyperbeeCompilerVersion.SkipBefore( "1.7.11", compiler, "a quoted lambda or a conversion cannot read a variable from around it." );
-
         var (build, expected) = Cases[name];
 
         var run = Lambda<Func<object>>( Convert( build(), typeof( object ) ) ).Compile( compiler );
