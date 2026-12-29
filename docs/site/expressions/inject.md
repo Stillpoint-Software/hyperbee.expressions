@@ -111,7 +111,24 @@ public static TResult Compile<TResult>(
 
 This walks the expression tree, finds all `IDependencyInjectionExpression` nodes (including `InjectExpression`
 and `ConfigurationExpression`), sets the provider on a copy of each, then compiles the result with the System
-compiler. For another compiler, pass the provider to `Inject<T>( serviceProvider )` when you build the tree.
+compiler.
+
+For another compiler, give it in the same call:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Hyperbee.Expressions.Compiler;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
+
+var lambda = Lambda<Func<string>>( Inject<string>() );
+var provider = new ServiceCollection().AddSingleton( "hello" ).BuildServiceProvider();
+
+var fn = lambda.Compile( provider, HyperbeeExpressionCompiler.Instance );
+Console.WriteLine( fn() ); // hello
+```
+
+`HyperbeeCompiler.Compile( lambda )` takes no provider, so it throws for this tree.
 
 ---
 

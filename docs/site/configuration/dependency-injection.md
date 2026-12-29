@@ -21,7 +21,7 @@ description: "Compile an expression tree with an IServiceProvider, and inject th
 ## Compiling with a Service Provider
 
 The `Compile(serviceProvider)` extension method walks an expression tree, gives the provider to all
-`IDependencyInjectionExpression` nodes, and compiles the result with the System compiler.
+`IDependencyInjectionExpression` nodes, and compiles the result with the System compiler, or with the compiler that you give it.
 
 ```csharp
 // Extension methods on LambdaExpression
@@ -34,6 +34,17 @@ public static Delegate Compile(
     this LambdaExpression expression,
     IServiceProvider serviceProvider,
     bool preferInterpretation = false )
+
+// The same, with a compiler of choice
+public static TDelegate Compile<TDelegate>(
+    this Expression<TDelegate> expression,
+    IServiceProvider serviceProvider,
+    IExpressionCompiler compiler ) where TDelegate : Delegate
+
+public static Delegate Compile(
+    this LambdaExpression expression,
+    IServiceProvider serviceProvider,
+    IExpressionCompiler compiler )
 ```
 
 ### Example
@@ -59,6 +70,16 @@ var lambda = Lambda<Action>( expr );
 var fn = lambda.Compile( serviceProvider );
 fn();
 ```
+
+### With another compiler
+
+```csharp
+var fn = lambda.Compile( serviceProvider, HyperbeeExpressionCompiler.Instance );
+```
+
+Give the provider and the compiler in one call. `Compile( serviceProvider )` does not change the tree, so
+compiling the same tree afterwards with `HyperbeeCompiler.Compile( lambda )` has no provider, and throws
+"Service provider is not available" when the tree needs one.
 
 ---
 
@@ -142,8 +163,6 @@ participate in the same resolution pattern.
 - A service is resolved, and a configuration value is read, each time the delegate runs.
 - The provider reaches an expression inside a custom expression only if the `VisitChildren` of the custom one
   returns a new expression for changed children.
-- `Compile(serviceProvider)` uses the System compiler. For another compiler, pass the provider when you build the
-  tree, as in `Inject<T>( serviceProvider )`.
 - `SystemExpressionCompiler.Instance` and `HyperbeeExpressionCompiler.Instance` are singletons --
   safe to register as `Singleton` in the container.
 - See [Inject](../expressions/inject.md) for `InjectExpression` factory methods.

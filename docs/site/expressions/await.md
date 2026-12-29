@@ -87,6 +87,8 @@ The `Type` property returns the result type of the awaitable:
 - `Task<T>` -> `T`
 - `ValueTask<T>` -> `T`
 
+A constant that holds a task without a result is `void` too, as in `Await( Constant( Task.CompletedTask ) )`.
+
 ---
 
 ## Notes
