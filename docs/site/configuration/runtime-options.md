@@ -88,7 +88,7 @@ var options = new ExpressionRuntimeOptions
 };
 ```
 
-See [Module Providers](module-providers.md) for details.
+See [Module Providers](module-providers.html) for details.
 
 ---
 

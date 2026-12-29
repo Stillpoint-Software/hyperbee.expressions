@@ -11,10 +11,8 @@
   <ItemGroup>
     <!-- Root -->
     <None Include="$(MSBuildThisFileDirectory)index.md" />
-    <None Include="$(MSBuildThisFileDirectory)_config.yml" />
     <None Include="$(MSBuildThisFileDirectory)comparison.md" />
-    <None Include="$(MSBuildThisFileDirectory)llms.txt" />
-    <None Include="$(MSBuildThisFileDirectory)sitemap.xml" />
+    <None Include="$(MSBuildThisFileDirectory)llms-intro.txt" />
     <!-- Expressions -->
     <None Include="$(MSBuildThisFileDirectory)expressions\expressions.md" />
     <None Include="$(MSBuildThisFileDirectory)expressions\async-block.md" />
@@ -39,8 +37,5 @@
     <None Include="$(MSBuildThisFileDirectory)lab\fetch.md" />
     <None Include="$(MSBuildThisFileDirectory)lab\json.md" />
     <None Include="$(MSBuildThisFileDirectory)lab\map-reduce.md" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="$(MSBuildThisFileDirectory)_includes\nav_footer_custom.html" />
   </ItemGroup>
 </Project>

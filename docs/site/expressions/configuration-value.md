@@ -94,5 +94,5 @@ var expr = Block(
 - Without an `IConfiguration`, compiling throws `InvalidOperationException`.
 - One tree can be compiled with several providers, and each delegate reads its own configuration. A configuration
   given when the tree is built is always the one used.
-- See [Inject](inject.md) for service resolution.
-- See [Dependency Injection](../configuration/dependency-injection.md) for the full DI pattern.
+- See [Inject](inject.html) for service resolution.
+- See [Dependency Injection](../configuration/dependency-injection.html) for the full DI pattern.

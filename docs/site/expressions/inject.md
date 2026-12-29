@@ -140,5 +140,5 @@ Console.WriteLine( fn() ); // hello
 - When the service isn't registered and there is no `defaultValue`, the delegate throws `InvalidOperationException`
   when it runs.
 - The type can be a struct, and `defaultValue` can have any type that is assignable to the service type.
-- See [Configuration Value](configuration-value.md) for `IConfiguration` access.
-- See [Dependency Injection](../configuration/dependency-injection.md) for the full DI compilation pattern.
+- See [Configuration Value](configuration-value.html) for `IConfiguration` access.
+- See [Dependency Injection](../configuration/dependency-injection.html) for the full DI compilation pattern.

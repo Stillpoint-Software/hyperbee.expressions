@@ -100,4 +100,4 @@ var enumBlock = BlockEnumerable(
 - `YieldReturn` and `YieldBreak` must be used inside an `EnumerableBlockExpression`.
 - The element type of the generated `IEnumerable<T>` is determined by the type of values passed to `YieldReturn`.
 - All `YieldReturn` calls in a block must produce the same type.
-- See [Enumerable Block](enumerable-block.md) for the enclosing block type.
+- See [Enumerable Block](enumerable-block.html) for the enclosing block type.

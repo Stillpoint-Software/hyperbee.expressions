@@ -126,4 +126,4 @@ var asyncBlock = BlockAsync(
 - Without a `test` the loop is infinite (equivalent to `for(;;)`).
 - The `LoopBody` delegate overloads are the idiomatic way to use `Break` and `Continue` without
   manually creating labels.
-- See [ForEach](foreach.md) and [While](while.md) for other loop expressions.
+- See [ForEach](foreach.html) and [While](while.html) for other loop expressions.

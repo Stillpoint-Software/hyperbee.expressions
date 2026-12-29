@@ -27,9 +27,9 @@ dotnet add package Hyperbee.Expressions.Lab
 
 | Expression | Factory | Description |
 |------------|---------|-------------|
-| [Fetch](fetch.md) | `Fetch(...)` | HTTP request via `HttpClient` |
-| [JSON](json.md) | `Json(...)` / `JsonPath(...)` | JSON deserialization and path queries |
-| [Map / Reduce](map-reduce.md) | `Map(...)` / `Reduce(...)` | Collection projection and aggregation |
+| [Fetch](fetch.html) | `Fetch(...)` | HTTP request via `HttpClient` |
+| [JSON](json.html) | `Json(...)` / `JsonPath(...)` | JSON deserialization and path queries |
+| [Map / Reduce](map-reduce.html) | `Map(...)` / `Reduce(...)` | Collection projection and aggregation |
 
 ---
 

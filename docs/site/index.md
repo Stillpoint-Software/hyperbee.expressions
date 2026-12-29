@@ -1,11 +1,25 @@
 ---
 layout: default
-title: Hyperbee Expressions
-nav_order: 1
+title: Async, yield, and loops for .NET expression trees
 description: "Add async/await, yield return, loops, using and dependency injection to .NET expression trees (System.Linq.Expressions)."
+nav_order: 1
+tableOfContents: false
+hero:
+  title: Async and yield for expression trees
+  tagline: Adds await, yield return, loops, using, and dependency injection to System.Linq.Expressions.
+  image:
+    alt: Hyperbee logo
+    light: ../starlight/src/assets/hyperbee-light.svg
+    dark: ../starlight/src/assets/hyperbee-dark.svg
+  actions:
+    - text: See the expressions
+      link: expressions/expressions.html
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/Stillpoint-Software/hyperbee.expressions
+      icon: external
+      variant: minimal
 ---
-
-# Hyperbee Expressions
 
 `Hyperbee.Expressions` adds the parts of C# that `System.Linq.Expressions` lacks: `await`, `yield return`,
 `for`, `foreach`, `while`, `using`, string formatting and dependency injection.
@@ -14,7 +28,7 @@ Every type reduces to standard expressions, so the trees run with `Expression.Co
 [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) and the
 [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
 
-See the [comparison](comparison.md) for when to use this library and when to use something else.
+See the [comparison](comparison.html) for when to use this library and when to use something else.
 
 ---
 
@@ -73,38 +87,38 @@ var length = await getLength( new HttpClient(), "https://example.com" );
 
 | Type | Factory Method | Description |
 |------|----------------|-------------|
-| [`AsyncBlockExpression`](expressions/async-block.md) | `BlockAsync(...)` | Async code block with generated state machine |
-| [`AwaitExpression`](expressions/await.md) | `Await(...)` | Await a task or awaitable |
+| [`AsyncBlockExpression`](expressions/async-block.html) | `BlockAsync(...)` | Async code block with generated state machine |
+| [`AwaitExpression`](expressions/await.html) | `Await(...)` | Await a task or awaitable |
 
 ### Enumerable / Yield
 
 | Type | Factory Method | Description |
 |------|----------------|-------------|
-| [`EnumerableBlockExpression`](expressions/enumerable-block.md) | `BlockEnumerable(...)` | Enumerable block with generated state machine |
-| [`YieldExpression`](expressions/yield.md) | `YieldReturn(...)` / `YieldBreak()` | Yield a value or break from enumeration |
+| [`EnumerableBlockExpression`](expressions/enumerable-block.html) | `BlockEnumerable(...)` | Enumerable block with generated state machine |
+| [`YieldExpression`](expressions/yield.html) | `YieldReturn(...)` / `YieldBreak()` | Yield a value or break from enumeration |
 
 ### Loops
 
 | Type | Factory Method | Description |
 |------|----------------|-------------|
-| [`ForExpression`](expressions/for.md) | `For(...)` | `for` loop with init / test / iteration |
-| [`ForEachExpression`](expressions/foreach.md) | `ForEach(...)` | `foreach` loop over any `IEnumerable` |
-| [`WhileExpression`](expressions/while.md) | `While(...)` | `while` loop |
+| [`ForExpression`](expressions/for.html) | `For(...)` | `for` loop with init / test / iteration |
+| [`ForEachExpression`](expressions/foreach.html) | `ForEach(...)` | `foreach` loop over any `IEnumerable` |
+| [`WhileExpression`](expressions/while.html) | `While(...)` | `while` loop |
 
 ### Resource Management
 
 | Type | Factory Method | Description |
 |------|----------------|-------------|
-| [`UsingExpression`](expressions/using.md) | `Using(...)` | `using` block for `IDisposable` |
+| [`UsingExpression`](expressions/using.html) | `Using(...)` | `using` block for `IDisposable` |
 
 ### Utilities
 
 | Type | Factory Method | Description |
 |------|----------------|-------------|
-| [`StringFormatExpression`](expressions/string-format.md) | `StringFormat(...)` | `string.Format` in an expression |
-| [`DebugExpression`](expressions/debug.md) | `Debug(...)` | Debug callback for expression trees |
-| [`InjectExpression`](expressions/inject.md) | `Inject(...)` | Resolve a service from `IServiceProvider` |
-| [`ConfigurationExpression`](expressions/configuration-value.md) | `ConfigurationValue(...)` | Read a value from `IConfiguration` |
+| [`StringFormatExpression`](expressions/string-format.html) | `StringFormat(...)` | `string.Format` in an expression |
+| [`DebugExpression`](expressions/debug.html) | `Debug(...)` | Debug callback for expression trees |
+| [`InjectExpression`](expressions/inject.html) | `Inject(...)` | Resolve a service from `IServiceProvider` |
+| [`ConfigurationExpression`](expressions/configuration-value.html) | `ConfigurationValue(...)` | Read a value from `IConfiguration` |
 
 ---
 
@@ -140,7 +154,7 @@ collection map/reduce operations.
 dotnet add package Hyperbee.Expressions.Lab
 ```
 
-See [Lab](lab/lab.md) for details.
+See [Lab](lab/lab.html) for details.
 
 ---
 
@@ -150,7 +164,7 @@ Special thanks to:
 
 - Sergey Tepliakov -- [Dissecting the async methods in C#](https://devblogs.microsoft.com/premier-developer/dissecting-the-async-methods-in-c/)
 - [Fast Expression Compiler](https://github.com/dadhi/FastExpressionCompiler) for improved performance
-- [Just The Docs](https://github.com/just-the-docs/just-the-docs) for the documentation theme
+- [Starlight](https://starlight.astro.build/) for the documentation theme
 
 ## Contributing
 

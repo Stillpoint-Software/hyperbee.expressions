@@ -165,7 +165,7 @@ participate in the same resolution pattern.
   returns a new expression for changed children.
 - `SystemExpressionCompiler.Instance` and `HyperbeeExpressionCompiler.Instance` are singletons --
   safe to register as `Singleton` in the container.
-- See [Inject](../expressions/inject.md) for `InjectExpression` factory methods.
-- See [Configuration Value](../expressions/configuration-value.md) for `ConfigurationExpression`.
+- See [Inject](../expressions/inject.html) for `InjectExpression` factory methods.
+- See [Configuration Value](../expressions/configuration-value.html) for `ConfigurationExpression`.
 - See the [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler)
   repository for `HyperbeeExpressionCompiler` details.

@@ -116,4 +116,4 @@ var asyncBlock = BlockAsync(
 - `JsonExpression` uses `System.Text.Json.JsonSerializer` internally.
 - For custom `JsonSerializerOptions`, register them in the container and compile with `Compile(serviceProvider)`.
 - `JsonPathExpression` supports RFC 9535 JSONPath syntax via the `Hyperbee.Json` library.
-- See [Fetch](fetch.md) for HTTP integration.
+- See [Fetch](fetch.html) for HTTP integration.
