@@ -32,6 +32,18 @@ A compiler that saves its output to a file names the module itself, because a sa
 can't refer to a type that exists only in memory. The provider is not used then. See
 `CompileToMethod` in `Hyperbee.Expressions.Compiler`.
 
+### Types that are not public
+
+Some state machines get a dynamic assembly of their own, whichever provider you use. The runtime doesn't load them
+from another assembly, because they need a type that is not public. This happens when a block:
+
+- awaits a `Task<T>` or a `ValueTask<T>` of a private or internal type
+- keeps a private or internal struct in a variable
+- yields values of a private or internal type
+
+The name of that assembly is the name of the provider's assembly with `.NonPublic` after it. It is collectible when
+the provider's assembly is. All other state machines go where the provider says.
+
 ---
 
 ## Built-in Providers
