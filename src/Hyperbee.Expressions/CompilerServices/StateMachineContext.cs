@@ -53,6 +53,10 @@ internal record LoweringInfo
     public IReadOnlyList<StateContext.Scope> Scopes { get; init; }
 
     public LinkedDictionary<ParameterExpression, ParameterExpression> ScopedVariables { get; init; }
+
+    // The variables that no field can hold
+
+    public IReadOnlyList<ParameterExpression> Locals { get; init; }
 }
 
 internal record AsyncLoweringInfo : LoweringInfo

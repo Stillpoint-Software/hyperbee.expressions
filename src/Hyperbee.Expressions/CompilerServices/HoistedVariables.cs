@@ -26,7 +26,9 @@ internal static class HoistedVariables
 
         foreach ( var (_, variable) in scopedVariables.EnumerateItems( LinkedNode.Current ) )
         {
-            if ( fields.ContainsKey( variable ) )
+            // No field can hold a span, so it is a local. See SpanFlow.
+
+            if ( variable.Type.IsByRefLike || fields.ContainsKey( variable ) )
                 continue;
 
             var fieldName = UniqueName( variable, usedNames );

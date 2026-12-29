@@ -42,7 +42,7 @@ internal abstract class Transition
             // check below would otherwise try to Convert void -> object and throw. Leave the
             // result variable untouched; a later state assigns the real result.
 
-            if ( lastExpression.Type != typeof( void ) && variable.Type.IsAssignableFrom( lastExpression.Type ) )
+            if ( CanHold( variable.Type, lastExpression.Type ) )
             {
                 expressions[^1] = Assign( variable, EnsureConvert( lastExpression, variable.Type ) );
             }
@@ -55,6 +55,11 @@ internal abstract class Transition
             expressions.Add( Assign( variable, EnsureConvert( value, variable.Type ) ) );
         }
     }
+
+    // Reflection says that an object can hold a span, but a span can't be boxed
+
+    protected static bool CanHold( Type type, Type valueType ) =>
+        type == valueType || valueType != typeof( void ) && !valueType.IsByRefLike && type.IsAssignableFrom( valueType );
 
     protected static Expression EnsureConvert( Expression expression, Type targetType )
     {
