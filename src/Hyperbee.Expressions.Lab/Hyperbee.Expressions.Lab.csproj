@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <Nullable>disable</Nullable>
@@ -6,11 +6,11 @@
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageId>Hyperbee.Expressions.Lab</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>expression-tree;expressions;lab;samples</PackageTags>
+    <PackageTags>expression-tree;expression-trees;expressions;linq;http;httpclient;fetch;json;jsonpath;map;reduce;experimental</PackageTags>
     <PackageProjectUrl>https://stillpoint-software.github.io/hyperbee.expressions/</PackageProjectUrl>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Expressions (lab)</Title>
-    <Description>Sample Extentions for .NET Expression Trees.</Description>
+    <Description>Experimental nodes for .NET expression trees (System.Linq.Expressions): HTTP requests through IHttpClientFactory, JSON deserialization, JSONPath queries, and map and reduce over collections. Builds on Hyperbee.Expressions. The API can change between releases.</Description>
   </PropertyGroup>
 
   <PropertyGroup>
