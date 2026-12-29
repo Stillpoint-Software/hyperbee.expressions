@@ -230,9 +230,10 @@ public class NonPublicReferenceTests
     public class Tenants : System.Collections.IEnumerable
     {
         private string _last;
+        private Tenants _inner;
 
         public string Last => _last;
-        public Tenants Inner => field ??= new Tenants();
+        public Tenants Inner => _inner ??= new Tenants();
         public string InnerLast => Inner.Last;
         public string Guarded { get; private set; }
         public int Count { get; private set; }
