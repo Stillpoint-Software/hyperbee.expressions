@@ -2,18 +2,19 @@
 layout: default
 title: Hyperbee Expressions
 nav_order: 1
+description: "Add async/await, yield return, loops, using and dependency injection to .NET expression trees (System.Linq.Expressions)."
 ---
 
 # Hyperbee Expressions
 
-`Hyperbee.Expressions` extends the .NET expression tree model with language constructs that the standard
-`System.Linq.Expressions` library does not support: asynchronous workflows, enumerable state machines,
-structured loops, resource disposal, string formatting, and dependency injection.
+`Hyperbee.Expressions` adds the parts of C# that `System.Linq.Expressions` lacks: `await`, `yield return`,
+`for`, `foreach`, `while`, `using`, string formatting and dependency injection.
 
-All custom expression types reduce to standard expression trees, so they work with any compiler that
-accepts `LambdaExpression` -- including the System compiler, [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler),
-and the [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler),
-which these expressions are designed to pair with.
+Every type reduces to standard expressions, so the trees run with `Expression.Compile()`, its interpreter,
+[FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) and the
+[Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
+
+See the [comparison](comparison.md) for when to use this library and when to use something else.
 
 ---
 
@@ -47,23 +48,21 @@ using static Hyperbee.Expressions.ExpressionExtensions;
 ## Quick Example
 
 ```csharp
+using System.Linq.Expressions;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
 
-// Build an async expression that awaits two tasks sequentially
-var result1 = Variable( typeof(int), "result1" );
-var result2 = Variable( typeof(int), "result2" );
+// async ( client, url ) => ( await client.GetStringAsync( url ) ).Length
+var client = Parameter( typeof( HttpClient ), "client" );
+var url = Parameter( typeof( string ), "url" );
 
-var expr = BlockAsync(
-    [result1, result2],
-    Assign( result1, Await( Call( typeof(MyService).GetMethod("GetValueAsync") ) ) ),
-    Assign( result2, Await( Call( typeof(MyService).GetMethod("GetOtherAsync"), result1 ) ) ),
-    result2
+var body = BlockAsync(
+    Property( Await( Call( client, "GetStringAsync", null, url ) ), "Length" )
 );
 
-var lambda = Lambda<Func<Task<int>>>( expr );
-var fn = lambda.Compile();
-var value = await fn();
+var getLength = Lambda<Func<HttpClient, string, Task<int>>>( body, client, url ).Compile();
+
+var length = await getLength( new HttpClient(), "https://example.com" );
 ```
 
 ---
@@ -115,10 +114,10 @@ These expressions are designed to pair with the
 [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler) (HEC),
 an IR-based compiler that emits IL directly in place of `Expression.Compile()`.
 
-Speed is the reason. HEC compiles 9.3-48x faster than the System compiler and allocates 29-57%
-less. Coroutines gain most: `BlockAsync` and `BlockEnumerable` compile about twice as fast and
-the compiled state machines run 16-24x faster, because HEC emits the `MoveNext` body into the
-state machine type rather than leaving a delegate to invoke on each resume.
+In [its benchmarks](https://stillpoint-software.github.io/hyperbee.expressions.compiler/performance.html), HEC compiles
+10-46x as fast as the System compiler. An async or enumerable block compiles from 35% faster to 2.1x as fast,
+and runs 14-23x as fast when it doesn't suspend. When it does suspend, scheduling takes most of the time, and all
+compilers take about the same.
 
 It is optional. HEC plugs in through the contracts in `Hyperbee.Expressions.Abstractions`, so
 nothing here depends on it.

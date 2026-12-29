@@ -1,0 +1,55 @@
+# Hyperbee.Expressions
+
+> Adds async/await, yield return, for, foreach, while, using, string formatting and dependency injection to .NET expression trees (System.Linq.Expressions). Async and enumerable blocks become real state machines. MIT licensed. Targets net11.0, net10.0 and netstandard2.1.
+
+- Install: `dotnet add package Hyperbee.Expressions`
+- Import: `using static System.Linq.Expressions.Expression;` and `using static Hyperbee.Expressions.ExpressionExtensions;`
+- Use: `Lambda<Func<Task<int>>>( BlockAsync( Await( task ) ) ).Compile()`, where `task` is an expression of type `Task<int>`
+- Use it when an expression tree has to await, has to produce a lazy sequence, or needs foreach and using.
+- The trees run with Expression.Compile(), its interpreter, FastExpressionCompiler and Hyperbee.Expressions.Compiler, which runs async and enumerable blocks fastest when they don't suspend.
+- Prefer plain C# when the code is known at build time, and Hyperbee.XS to run code from text.
+- Prefer DotNext.Metaprogramming to write an async lambda as statements in callbacks. It has no yield.
+- Not for Native AOT: a state machine is a type that is generated at runtime.
+
+## Writing trees
+
+- Yield with `YieldReturn( value )` and `YieldBreak()` inside `BlockEnumerable`. All yielded values in a block have the same type.
+- Declare variables in the first argument: `BlockAsync( [a, b], ... )`. The value of the last expression is the result.
+- `Await` uses `ConfigureAwait( false )` by default. Pass `configureAwait: true` to resume on the captured context.
+- Put each `Await` inside a `BlockAsync`. Outside of one it blocks the thread.
+- With `ExpressionRuntimeOptions`, pass the variables and expressions as arrays, not as collection expressions.
+- `For`, `ForEach` and `While` can take a function `( breakLabel, continueLabel ) => body`.
+- `Using` takes an `IDisposable`, not a type that has only `IAsyncDisposable`.
+- `Inject<T>()` and `ConfigurationValue<T>( key )` get their provider from `lambda.Compile( serviceProvider )`.
+
+## Docs
+
+- [Hyperbee Expressions](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/index.md): Add async/await, yield return, loops, using and dependency injection to .NET expression trees (System.Linq.Expressions).
+- [Comparison](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/comparison.md): What System.Linq.Expressions, Hyperbee.Expressions and DotNext.Metaprogramming can express, how fast each is, and when to choose each.
+- [Expressions](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/expressions.md): All expression types of Hyperbee.Expressions and their factory methods: async, yield, loops, using and more.
+- [Async Block](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/async-block.md): Build an async block in a .NET expression tree with BlockAsync, and compile it to a delegate that returns a Task.
+- [Await](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/await.md): Await a Task, ValueTask or other awaitable in a .NET expression tree, with or without the captured context.
+- [Enumerable Block](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/enumerable-block.md): Build a lazy IEnumerable<T> in a .NET expression tree with BlockEnumerable and YieldReturn.
+- [Yield](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/yield.md): Use yield return and yield break in a .NET expression tree with YieldReturn and YieldBreak.
+- [For](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/for.md): Write a for loop in a .NET expression tree, with break, continue and scoped variables.
+- [ForEach](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/foreach.md): Loop over any IEnumerable in a .NET expression tree with ForEach, with break and continue.
+- [While](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/while.md): Write a while loop in a .NET expression tree, with break and continue.
+- [Using](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/using.md): Dispose of an IDisposable in a .NET expression tree with Using.
+- [String Format](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/string-format.md): Call string.Format in a .NET expression tree, with an optional format provider.
+- [Inject](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/inject.md): Resolve a service from an IServiceProvider inside a .NET expression tree, with keys and defaults.
+- [Configuration Value](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/configuration-value.md): Read a typed value from IConfiguration inside a .NET expression tree.
+- [Debug](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/expressions/debug.md): Call a debug delegate from inside a .NET expression tree, always or on a condition.
+- [Runtime Options](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/configuration/runtime-options.md): ExpressionRuntimeOptions: choose where state machine types go, turn off optimization, and see the generated state machine.
+- [Module Providers](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/configuration/module-providers.md): Control which assembly the state machine types are emitted into, and let them be unloaded.
+- [Dependency Injection](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/configuration/dependency-injection.md): Compile an expression tree with an IServiceProvider, and inject the expression compiler itself.
+- [Lab](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/lab/lab.md): Experimental expression types: HTTP fetch, JSON, JSONPath, map and reduce.
+- [Fetch](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/lab/fetch.md): Send an HTTP request from a .NET expression tree with Fetch and IHttpClientFactory.
+- [JSON](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/lab/json.md): Deserialize JSON and run JSONPath queries in a .NET expression tree.
+- [Map / Reduce](https://raw.githubusercontent.com/Stillpoint-Software/hyperbee.expressions/main/docs/site/lab/map-reduce.md): Project and aggregate a collection in a .NET expression tree with Map and Reduce.
+
+## Links
+
+- [Source](https://github.com/Stillpoint-Software/hyperbee.expressions)
+- [NuGet](https://www.nuget.org/packages/Hyperbee.Expressions)
+- [Hyperbee.Expressions.Compiler](https://stillpoint-software.github.io/hyperbee.expressions.compiler/llms.txt): a faster compiler for these trees
+- [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs): a scripting language that compiles to these trees

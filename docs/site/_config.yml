@@ -1,7 +1,11 @@
 title: Hyperbee Expressions
-description: Documentation for Hyperbee Expressions -- async, yield, loop, and compiler extensions for .NET expression trees.
+description: >-
+  Documentation for Hyperbee.Expressions, which adds async/await, yield return, loops, using and
+  dependency injection to .NET expression trees (System.Linq.Expressions).
 remote_theme: pmarsceill/just-the-docs
-baseurl: "/hyperbee.expressions/"
+# No trailing slash: Jekyll appends the page path, and a trailing slash here
+# produces doubled slashes in every generated URL.
+baseurl: "/hyperbee.expressions"
 url: "https://stillpoint-software.github.io"
 
 aux_links:
@@ -19,6 +23,9 @@ footer_content: |
 search_enabled: true
 
 nav_external_links:
+  - title: Hyperbee Expression Compiler
+    url: https://stillpoint-software.github.io/hyperbee.expressions.compiler/
+    opens_in_new_tab: true
   - title: Stillpoint Software
     url: https://www.stillpointsoftware.net/
     opens_in_new_tab: true

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <MSBuildAllProjects Condition="'$(MSBuildVersion)' == '' Or '$(MSBuildVersion)' &lt; '16.0'">$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
@@ -12,6 +12,9 @@
     <!-- Root -->
     <None Include="$(MSBuildThisFileDirectory)index.md" />
     <None Include="$(MSBuildThisFileDirectory)_config.yml" />
+    <None Include="$(MSBuildThisFileDirectory)comparison.md" />
+    <None Include="$(MSBuildThisFileDirectory)llms.txt" />
+    <None Include="$(MSBuildThisFileDirectory)sitemap.xml" />
     <!-- Expressions -->
     <None Include="$(MSBuildThisFileDirectory)expressions\expressions.md" />
     <None Include="$(MSBuildThisFileDirectory)expressions\async-block.md" />
