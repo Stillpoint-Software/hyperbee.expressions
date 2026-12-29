@@ -46,6 +46,7 @@ internal sealed class VisibilityScanner : DeepVisitor
     protected override Expression VisitMethodCall( MethodCallExpression node )
     {
         Check( node.Method );
+        CheckArguments( node.Method, node );
         return base.VisitMethodCall( node );
     }
 
@@ -58,7 +59,10 @@ internal sealed class VisibilityScanner : DeepVisitor
     protected override Expression VisitNew( NewExpression node )
     {
         if ( node.Constructor != null )
+        {
             Check( node.Constructor );
+            CheckArguments( node.Constructor, node );
+        }
 
         return base.VisitNew( node );
     }
@@ -71,8 +75,19 @@ internal sealed class VisibilityScanner : DeepVisitor
         return base.VisitIndex( node );
     }
 
+    protected override Expression VisitInvocation( InvocationExpression node )
+    {
+        if ( typeof( Delegate ).IsAssignableFrom( node.Expression.Type ) )
+            CheckArguments( node.Expression.Type.GetMethod( "Invoke" ), node );
+
+        return base.VisitInvocation( node );
+    }
+
     protected override Expression VisitBinary( BinaryExpression node )
     {
+        if ( IsAssignment( node.NodeType ) && HasNonPublicSetter( node.Left ) )
+            _found = true;
+
         if ( node.Method != null )
             Check( node.Method );
 
@@ -81,10 +96,93 @@ internal sealed class VisibilityScanner : DeepVisitor
 
     protected override Expression VisitUnary( UnaryExpression node )
     {
+        if ( IsAssignment( node.NodeType ) && HasNonPublicSetter( node.Operand ) )
+            _found = true;
+
         if ( node.Method != null )
             Check( node.Method );
 
         return base.VisitUnary( node );
+    }
+
+    protected override Expression VisitTypeBinary( TypeBinaryExpression node )
+    {
+        Check( node.TypeOperand );
+        return base.VisitTypeBinary( node );
+    }
+
+    protected override Expression VisitSwitch( SwitchExpression node )
+    {
+        if ( node.Comparison != null )
+            Check( node.Comparison );
+
+        return base.VisitSwitch( node );
+    }
+
+    protected override CatchBlock VisitCatchBlock( CatchBlock node )
+    {
+        Check( node.Test );
+        return base.VisitCatchBlock( node );
+    }
+
+    protected override ElementInit VisitElementInit( ElementInit node )
+    {
+        Check( node.AddMethod );
+        return base.VisitElementInit( node );
+    }
+
+    protected override MemberBinding VisitMemberBinding( MemberBinding node )
+    {
+        // An assignment calls the setter of a property, and the others change what its getter returns
+
+        if ( node is MemberAssignment && node.Member is PropertyInfo { SetMethod: { } setter } )
+            Check( setter );
+        else
+            Check( node.Member );
+
+        return base.VisitMemberBinding( node );
+    }
+
+    // What an extension uses, such as a constant, can show only in its reduced form
+
+    protected override Expression VisitExtension( Expression node )
+    {
+        if ( !ExtensionReducer.CanReduce( node ) )
+            return base.VisitExtension( node );
+
+        Visit( node.Reduce() );
+        return node;
+    }
+
+    // A property that is passed by reference is assigned after the call. Reading the arguments from
+    // the node makes no list of them.
+
+    private void CheckArguments( MethodBase method, IArgumentProvider arguments )
+    {
+        for ( var index = 0; index < arguments.ArgumentCount && !_found; index++ )
+        {
+            if ( HasNonPublicSetter( arguments.GetArgument( index ) ) )
+                _found = method.GetParameters()[index].ParameterType.IsByRef;
+        }
+    }
+
+    // From AddAssign to PostDecrementAssign, each one is an assignment
+
+    private static bool IsAssignment( ExpressionType nodeType ) => nodeType
+        is ExpressionType.Assign
+        or (>= ExpressionType.AddAssign and <= ExpressionType.PostDecrementAssign);
+
+    private static bool HasNonPublicSetter( Expression node ) => node switch
+    {
+        MemberExpression { Member: PropertyInfo property } => property.SetMethod is { IsPublic: false },
+        IndexExpression { Indexer: { } indexer } => indexer.SetMethod is { IsPublic: false },
+        _ => false
+    };
+
+    private void Check( Type type )
+    {
+        if ( !IsVisible( type ) )
+            _found = true;
     }
 
     private void Check( MemberInfo member )
@@ -98,7 +196,7 @@ internal sealed class VisibilityScanner : DeepVisitor
                 || HasNonPublicGenericArgument( method ),
             ConstructorInfo constructor => !constructor.IsPublic || !IsVisible( constructor.DeclaringType ),
             FieldInfo field => !field.IsPublic || !IsVisible( field.DeclaringType ),
-            PropertyInfo property => !IsVisible( property.DeclaringType ),
+            PropertyInfo property => property.GetMethod is { IsPublic: false } || !IsVisible( property.DeclaringType ),
             _ => !IsVisible( member.DeclaringType )
         };
     }

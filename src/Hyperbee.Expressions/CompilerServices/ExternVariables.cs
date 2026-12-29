@@ -39,11 +39,13 @@ internal sealed class ExternVariables
 
     /// <summary>
     /// Selects the free variables that can be carried by field. Returns null when there are
-    /// none, or when any of them is assigned by the body and so has to stay shared.
+    /// none, or when any of them is assigned by the body and so has to stay shared. In that case
+    /// <paramref name="isShared"/> is true, and the body needs a closure.
     /// </summary>
     public static ExternVariables Create(
         IReadOnlyList<ParameterExpression> declared,
-        IReadOnlyList<Expression> expressions )
+        IReadOnlyList<Expression> expressions,
+        out bool isShared )
     {
         var free = FreeVariableScanner.Find( declared, expressions, out var assigned );
 
@@ -53,6 +55,8 @@ internal sealed class ExternVariables
 
         if ( CoroutineBuilderContext.Current is ICoroutineModuleProvider )
             free.RemoveWhere( variable => assigned.Contains( variable ) || !CanCarry( variable ) );
+
+        isShared = free.Count > 0;
 
         if ( free.Count == 0 || ( assigned.Count > 0 && free.Overlaps( assigned ) ) )
             return null;
@@ -66,6 +70,8 @@ internal sealed class ExternVariables
             if ( !CanCarry( variable ) )
                 return null;
         }
+
+        isShared = false;
 
         var variables = new ParameterExpression[free.Count];
         var fieldNames = new string[free.Count];

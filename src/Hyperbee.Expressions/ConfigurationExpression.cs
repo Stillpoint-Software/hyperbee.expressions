@@ -52,7 +52,7 @@ public class ConfigurationExpression : Expression, IDependencyInjectionExpressio
         return Call(
             null,
             GetValueMethodInfo,
-            [Constant( _configuration ), Constant( Key )] );
+            [Constant( _configuration, typeof( IConfiguration ) ), Constant( Key )] );
     }
 
     protected override Expression VisitChildren( ExpressionVisitor visitor )
