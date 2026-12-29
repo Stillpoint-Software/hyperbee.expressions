@@ -17,6 +17,7 @@
 - Declare variables in the first argument: `BlockAsync( [a, b], ... )`. The value of the last expression is the result.
 - `Await` uses `ConfigureAwait( false )` by default. Pass `configureAwait: true` to resume on the captured context.
 - Put each `Await` inside a `BlockAsync`. Outside of one it blocks the thread.
+- `Compile( serviceProvider )` doesn't change the tree. Compile one tree with as many providers as you need.
 - With `ExpressionRuntimeOptions`, pass the variables and expressions as arrays, not as collection expressions.
 - `For`, `ForEach` and `While` can take a function `( breakLabel, continueLabel ) => body`.
 - `Using` takes an `IDisposable`, not a type that has only `IAsyncDisposable`.

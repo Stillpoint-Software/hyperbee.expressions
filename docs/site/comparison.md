@@ -23,7 +23,7 @@ refuses to turn an `async` lambda into one. `Hyperbee.Expressions` and
 
 ## What each can express
 
-Checked on 2026-12-29 with Hyperbee.Expressions 1.7.17 and DotNext.Metaprogramming 6.18.1.
+Checked on 2026-12-29 with Hyperbee.Expressions 1.7.18 and DotNext.Metaprogramming 6.18.1.
 
 | | System.Linq.Expressions | Hyperbee.Expressions | DotNext.Metaprogramming |
 |-|-------------------------|----------------------|-------------------------|
@@ -127,6 +127,7 @@ For the Hyperbee Expression Compiler, see [its benchmarks](https://stillpoint-so
 
 - A state machine is a type that is generated at runtime, so `BlockAsync` and `BlockEnumerable` don't suit Native AOT.
 - There is no `IAsyncEnumerable<T>` block, and `Using` takes only an `IDisposable`.
-- A `Span<T>` or another `ref struct` can't keep its value across an `Await` or a `YieldReturn`, as in C#.
+- A `Span<T>` or another `ref struct` can't keep its value across an `Await` or a `YieldReturn`, as in C#. Using it up to
+  that point works, as in `await F(span[0])`.
 - The generated types stay in memory by default. Use a [collectible module](configuration/module-providers.md) when you compile
   many trees.

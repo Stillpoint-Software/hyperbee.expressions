@@ -36,7 +36,7 @@ using static Hyperbee.Expressions.ExpressionExtensions;
 ### Inject at Compile Time
 
 Supply the `IServiceProvider` when you compile, so that the code that builds the tree doesn't need it.
-A tree keeps the first provider that it gets. Build a new tree for another container.
+Compiling doesn't change the tree, so one tree can be compiled with several providers.
 
 ```csharp
 using static System.Linq.Expressions.Expression;
@@ -55,6 +55,25 @@ var lambda = Lambda<Action>( expr );
 var fn = lambda.Compile( serviceProvider );
 fn();
 ```
+
+### One Tree with Two Providers
+
+Each delegate keeps the provider that it was compiled with:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
+
+var lambda = Lambda<Func<string>>( Inject<string>() );
+
+var first = lambda.Compile( new ServiceCollection().AddSingleton( "first" ).BuildServiceProvider() );
+var second = lambda.Compile( new ServiceCollection().AddSingleton( "second" ).BuildServiceProvider() );
+
+Console.WriteLine( first() + ", " + second() ); // first, second
+```
+
+A provider given when the tree is built, as in `Inject<T>( provider )`, is always the one used.
 
 ### Inject with a Named Key
 

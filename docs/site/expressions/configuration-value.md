@@ -87,11 +87,12 @@ var expr = Block(
 ## Notes
 
 - `ConfigurationExpression` implements `IDependencyInjectionExpression`. The `Compile(serviceProvider)`
-  extension resolves `IConfiguration` from the container and sets it on every `ConfigurationExpression`
+  extension resolves `IConfiguration` from the container and sets it on a copy of every `ConfigurationExpression`
   in the tree.
 - The value is read each time the delegate runs, so it follows a configuration that reloads.
 - If the key is missing, the value is the default of the type: `null` for reference types, `0` for numeric types.
 - Without an `IConfiguration`, compiling throws `InvalidOperationException`.
-- A tree keeps the first configuration that it gets.
+- One tree can be compiled with several providers, and each delegate reads its own configuration. A configuration
+  given when the tree is built is always the one used.
 - See [Inject](inject.md) for service resolution.
 - See [Dependency Injection](../configuration/dependency-injection.md) for the full DI pattern.
