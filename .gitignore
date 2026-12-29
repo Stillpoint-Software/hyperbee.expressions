@@ -399,11 +399,3 @@ FodyWeavers.xsd
 
 # Claude Code
 .claude/
-# Jekyll / GitHub Pages local build
-_site/
-.jekyll-cache/
-.jekyll-metadata
-.sass-cache/
-vendor/
-.bundle/
-docs/site/Gemfile.lock

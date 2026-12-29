@@ -1,0 +1,25 @@
+# Hyperbee.Expressions
+
+> Adds async/await, yield return, for, foreach, while, using, string formatting and dependency injection to .NET expression trees (System.Linq.Expressions). Async and enumerable blocks become real state machines. MIT licensed. Targets net11.0, net10.0 and netstandard2.1.
+
+- Install: `dotnet add package Hyperbee.Expressions`
+- Import: `using static System.Linq.Expressions.Expression;` and `using static Hyperbee.Expressions.ExpressionExtensions;`
+- Use: `Lambda<Func<Task<int>>>( BlockAsync( Await( task ) ) ).Compile()`, where `task` is an expression of type `Task<int>`
+- Use it when an expression tree has to await, has to produce a lazy sequence, or needs foreach and using.
+- The trees run with Expression.Compile(), its interpreter, FastExpressionCompiler and Hyperbee.Expressions.Compiler, which runs async and enumerable blocks fastest when they don't suspend.
+- Prefer plain C# when the code is known at build time, and Hyperbee.XS to run code from text.
+- Prefer DotNext.Metaprogramming to write an async lambda as statements in callbacks. It has no yield.
+- Not for Native AOT: a state machine is a type that is generated at runtime.
+
+## Writing trees
+
+- Yield with `YieldReturn( value )` and `YieldBreak()` inside `BlockEnumerable`. All yielded values in a block have the same type.
+- Declare variables in the first argument: `BlockAsync( [a, b], ... )`. The value of the last expression is the result.
+- `Await` uses `ConfigureAwait( false )` by default. Pass `configureAwait: true` to resume on the captured context.
+- Put each `Await` inside a `BlockAsync`. Outside of one it blocks the thread.
+- `Compile( serviceProvider )` doesn't change the tree. Compile one tree with as many providers as you need.
+- For the Hyperbee compiler and a provider, use `lambda.Compile( serviceProvider, HyperbeeExpressionCompiler.Instance )`. `HyperbeeCompiler.Compile( lambda )` takes no provider.
+- With `ExpressionRuntimeOptions`, pass the variables and expressions as arrays, not as collection expressions.
+- `For`, `ForEach` and `While` can take a function `( breakLabel, continueLabel ) => body`.
+- `Using` takes an `IDisposable`, not a type that has only `IAsyncDisposable`.
+- `Inject<T>()` and `ConfigurationValue<T>( key )` get their provider from `lambda.Compile( serviceProvider )`.

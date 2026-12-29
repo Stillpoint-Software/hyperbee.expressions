@@ -105,8 +105,8 @@ the last expression produces a value of type `T`.
 - A block needs no await. Without one it runs to its end when called, and its task is complete.
 - Variables declared in the block are hoisted to state machine fields to survive suspension points.
 - Nested `AsyncBlockExpression` blocks are supported -- each generates its own state machine.
-- See [ExpressionRuntimeOptions](../configuration/runtime-options.md) for configuration options.
-- See [Await](await.md) for the `Await` factory method.
+- See [ExpressionRuntimeOptions](../configuration/runtime-options.html) for configuration options.
+- See [Await](await.html) for the `Await` factory method.
 - A `Span<T>` or another `ref struct` variable can't keep its value across an `Await`, as in C#. Lowering
   fails with an error that names the variable. The same holds for a `Yield` in an enumerable block.
   Using it up to the `Await` is fine, as in `await F(span[0])`, and so is setting it again afterward.

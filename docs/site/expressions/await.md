@@ -99,4 +99,4 @@ A constant that holds a task without a result is `void` too, as in `Await( Const
   `f() + await x`, `f` is called first.
 - `AndAlso`, `OrElse` and `Coalesce` do not evaluate an `Await` on their right side when the left
   side settles the result.
-- See [Async Block](async-block.md) for the enclosing block type.
+- See [Async Block](async-block.html) for the enclosing block type.

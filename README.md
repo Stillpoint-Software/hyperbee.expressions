@@ -193,7 +193,7 @@ To build this repository, install the .NET 11 SDK. It covers every target.
 
 - Sergey Tepliakov, for [Dissecting the async methods in C#](https://devblogs.microsoft.com/premier-developer/dissecting-the-async-methods-in-c/)
 - [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) by Maksim Volkau :heart:
-- [Just The Docs](https://github.com/just-the-docs/just-the-docs), the documentation theme
+- [Starlight](https://starlight.astro.build/), the documentation theme
 
 ## Contributing
 

@@ -30,15 +30,15 @@ using static Hyperbee.Expressions.ExpressionExtensions;
 
 | Expression | Factory | Description |
 |------------|---------|-------------|
-| [Async Block](async-block.md) | `BlockAsync(...)` | Async code block with state machine |
-| [Enumerable Block](enumerable-block.md) | `BlockEnumerable(...)` | Yield-returning enumerable block |
-| [Await](await.md) | `Await(...)` | Await a task or awaitable |
-| [Yield](yield.md) | `YieldReturn(...)` / `YieldBreak()` | Yield a value or end enumeration |
-| [For](for.md) | `For(...)` | `for` loop |
-| [ForEach](foreach.md) | `ForEach(...)` | `foreach` loop |
-| [While](while.md) | `While(...)` | `while` loop |
-| [Using](using.md) | `Using(...)` | Scoped resource disposal |
-| [String Format](string-format.md) | `StringFormat(...)` | Formatted string construction |
-| [Debug](debug.md) | `Debug(...)` | Debug callback |
-| [Inject](inject.md) | `Inject(...)` | Service resolution via `IServiceProvider` |
-| [Configuration Value](configuration-value.md) | `ConfigurationValue(...)` | `IConfiguration` value access |
+| [Async Block](async-block.html) | `BlockAsync(...)` | Async code block with state machine |
+| [Enumerable Block](enumerable-block.html) | `BlockEnumerable(...)` | Yield-returning enumerable block |
+| [Await](await.html) | `Await(...)` | Await a task or awaitable |
+| [Yield](yield.html) | `YieldReturn(...)` / `YieldBreak()` | Yield a value or end enumeration |
+| [For](for.html) | `For(...)` | `for` loop |
+| [ForEach](foreach.html) | `ForEach(...)` | `foreach` loop |
+| [While](while.html) | `While(...)` | `while` loop |
+| [Using](using.html) | `Using(...)` | Scoped resource disposal |
+| [String Format](string-format.html) | `StringFormat(...)` | Formatted string construction |
+| [Debug](debug.html) | `Debug(...)` | Debug callback |
+| [Inject](inject.html) | `Inject(...)` | Service resolution via `IServiceProvider` |
+| [Configuration Value](configuration-value.html) | `ConfigurationValue(...)` | `IConfiguration` value access |

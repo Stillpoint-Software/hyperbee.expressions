@@ -17,6 +17,6 @@ compiled and executed.
 
 | Topic | Description |
 |-------|-------------|
-| [Runtime Options](runtime-options.md) | `ExpressionRuntimeOptions` -- module providers, optimization, diagnostics |
-| [Module Providers](module-providers.md) | `IModuleBuilderProvider` -- how dynamic types are generated |
-| [Dependency Injection](dependency-injection.md) | Compiling expression trees with `IServiceProvider` |
+| [Runtime Options](runtime-options.html) | `ExpressionRuntimeOptions` -- module providers, optimization, diagnostics |
+| [Module Providers](module-providers.html) | `IModuleBuilderProvider` -- how dynamic types are generated |
+| [Dependency Injection](dependency-injection.html) | Compiling expression trees with `IServiceProvider` |

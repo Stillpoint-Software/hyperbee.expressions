@@ -131,5 +131,5 @@ var asyncBlock = BlockAsync(
 - If the enumerator implements `IDisposable`, it is disposed in a generated `try/finally` block.
 - The `element` variable is scoped to the loop body. Each iteration has a variable of its own, as in C#,
   so a lambda created in the body keeps the element of the iteration that created it. This also holds
-  in an async or enumerable block. The variables of a [For](for.md) are shared by all of its iterations.
-- See [For](for.md) and [While](while.md) for other loop expressions.
+  in an async or enumerable block. The variables of a [For](for.html) are shared by all of its iterations.
+- See [For](for.html) and [While](while.html) for other loop expressions.

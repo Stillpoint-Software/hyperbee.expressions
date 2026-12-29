@@ -25,7 +25,7 @@ refuses to turn an `async` lambda into one. `Hyperbee.Expressions` and
 
 Checked on 2026-12-29 with Hyperbee.Expressions 1.7.18 and DotNext.Metaprogramming 6.18.1.
 
-| | System.Linq.Expressions | Hyperbee.Expressions | DotNext.Metaprogramming |
+| | System.Linq.<wbr>Expressions | Hyperbee.<wbr>Expressions | DotNext.<wbr>Metaprogramming |
 |-|-------------------------|----------------------|-------------------------|
 | `await` | No | Yes | Yes |
 | `await` in `try`, `catch` and `finally` | No | Yes | Yes |
@@ -129,5 +129,5 @@ For the Hyperbee Expression Compiler, see [its benchmarks](https://stillpoint-so
 - There is no `IAsyncEnumerable<T>` block, and `Using` takes only an `IDisposable`.
 - A `Span<T>` or another `ref struct` can't keep its value across an `Await` or a `YieldReturn`, as in C#. Using it up to
   that point works, as in `await F(span[0])`.
-- The generated types stay in memory by default. Use a [collectible module](configuration/module-providers.md) when you compile
+- The generated types stay in memory by default. Use a [collectible module](configuration/module-providers.html) when you compile
   many trees.
