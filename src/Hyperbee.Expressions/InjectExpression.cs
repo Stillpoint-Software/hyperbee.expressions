@@ -6,20 +6,26 @@ namespace Hyperbee.Expressions;
 
 public class InjectExpression : Expression, IDependencyInjectionExpression
 {
+    private readonly IServiceProvider _ownServiceProvider;
     private IServiceProvider _serviceProvider;
     private readonly Type _type;
 
     public InjectExpression( Type type, IServiceProvider serviceProvider, string key, Expression defaultValue )
     {
         _type = type;
+        _ownServiceProvider = serviceProvider;
         _serviceProvider = serviceProvider;
         Key = key;
         DefaultValue = defaultValue;
     }
 
+    // A provider that the tree was built with is the one to use, whatever it is compiled with
+
+    internal bool HasOwnServiceProvider => _ownServiceProvider != null;
+
     public void SetServiceProvider( IServiceProvider serviceProvider )
     {
-        _serviceProvider ??= serviceProvider;
+        _serviceProvider = _ownServiceProvider ?? serviceProvider;
     }
 
     public override ExpressionType NodeType => ExpressionType.Extension;
@@ -104,7 +110,7 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
 
         return newDefaultValue == DefaultValue
             ? this
-            : new InjectExpression( _type, _serviceProvider, Key, newDefaultValue );
+            : new InjectExpression( _type, _ownServiceProvider, Key, newDefaultValue ) { _serviceProvider = _serviceProvider };
     }
 }
 

@@ -125,14 +125,17 @@ public interface IDependencyInjectionExpression
 }
 ```
 
-The `Compile(serviceProvider)` extension finds all nodes implementing this interface and calls
-`SetServiceProvider` before compiling. Implement it in custom expressions to participate in the
-same resolution pattern.
+The `Compile(serviceProvider)` extension finds all nodes implementing this interface, makes a copy of
+each, and calls `SetServiceProvider` on the copy before compiling. Implement it in custom expressions to
+participate in the same resolution pattern.
 
 ---
 
 ## Notes
 
+- One tree can be compiled with different providers, also at the same time. `Compile(serviceProvider)` does
+  not change the tree, and each delegate keeps the provider that it was compiled with. A provider or
+  configuration given when the tree is built, as in `Inject<T>( provider )`, is always the one used.
 - Service resolution happens at compile time (when `Compile(serviceProvider)` is called), not at
   runtime when the delegate is invoked. The resolved services are captured as closures.
 - `SystemExpressionCompiler.Instance` and `HyperbeeExpressionCompiler.Instance` are singletons --
