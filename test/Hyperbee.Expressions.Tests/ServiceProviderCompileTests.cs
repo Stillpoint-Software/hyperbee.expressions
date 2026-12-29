@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Net;
 using System.Text.Json;
+using Hyperbee.Expressions.Compiler;
 using Hyperbee.Expressions.Lab;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -202,6 +203,55 @@ public class ServiceProviderCompileTests
         Assert.ThrowsExactly<InvalidOperationException>( () => configuration.Compile( none, interpret ) );
     }
 
+    private static readonly Dictionary<string, IExpressionCompiler> Compilers = new()
+    {
+        ["System"] = SystemExpressionCompiler.Instance,
+        ["Hyperbee"] = HyperbeeExpressionCompiler.Instance
+    };
+
+    public static IEnumerable<object[]> CompilerData =>
+        from value in Values.Keys
+        from place in Places.Keys
+        from compiler in Compilers.Keys
+        select new object[] { value, place, compiler };
+
+    [TestMethod]
+    [DynamicData( nameof( CompilerData ) )]
+    public void Compile_ShouldUseItsServiceProvider_WhenACompilerIsGiven( string value, string place, string compiler )
+    {
+        var tree = Lambda<Func<string>>( Places[place]( Values[value]() ) );
+
+        var first = tree.Compile( Services( "one" ), Compilers[compiler] );
+        var second = (Func<string>) ((LambdaExpression) tree).Compile( Services( "two" ), Compilers[compiler] );
+
+        Assert.AreEqual( "one", first() );
+        Assert.AreEqual( "two", second() );
+        Assert.AreEqual( "one", first() );
+    }
+
+    [TestMethod]
+    public void Compile_ShouldUseTheGivenCompiler()
+    {
+        var tree = Lambda<Func<string>>( Name( Inject<Tenant>() ) );
+        var compiler = new RecordingCompiler();
+
+        Assert.AreEqual( "one", tree.Compile( Services( "one" ), compiler )() );
+        Assert.AreEqual( "two", ((Func<string>) ((LambdaExpression) tree).Compile( Services( "two" ), compiler ))() );
+        Assert.AreEqual( "generic, plain", string.Join( ", ", compiler.Calls ) );
+    }
+
+    [TestMethod]
+    public void Compile_ShouldThrow_WhenTheProviderOrTheCompilerIsNull()
+    {
+        var tree = Lambda<Func<string>>( Constant( "" ) );
+        var (services, compiler) = (Services( "one" ), SystemExpressionCompiler.Instance);
+
+        Assert.AreEqual( "serviceProvider", Assert.ThrowsExactly<ArgumentNullException>( () => tree.Compile( null, compiler ) ).ParamName );
+        Assert.AreEqual( "compiler", Assert.ThrowsExactly<ArgumentNullException>( () => tree.Compile( services, null ) ).ParamName );
+        Assert.AreEqual( "serviceProvider", Assert.ThrowsExactly<ArgumentNullException>( () => ((LambdaExpression) tree).Compile( null, compiler ) ).ParamName );
+        Assert.AreEqual( "compiler", Assert.ThrowsExactly<ArgumentNullException>( () => ((LambdaExpression) tree).Compile( services, null ) ).ParamName );
+    }
+
     [TestMethod]
     public void Compile_ShouldLeaveTheTreeAsItWas()
     {
@@ -325,6 +375,27 @@ public class ServiceProviderCompileTests
         services.AddHttpClient( "client" ).ConfigurePrimaryHttpMessageHandler( () => new Handler( name ) );
 
         return services.BuildServiceProvider();
+    }
+
+    private sealed class RecordingCompiler : IExpressionCompiler
+    {
+        public List<string> Calls { get; } = [];
+
+        public Delegate Compile( LambdaExpression lambda )
+        {
+            Calls.Add( "plain" );
+            return lambda.Compile();
+        }
+
+        public TDelegate Compile<TDelegate>( Expression<TDelegate> lambda ) where TDelegate : Delegate
+        {
+            Calls.Add( "generic" );
+            return lambda.Compile();
+        }
+
+        public Delegate TryCompile( LambdaExpression lambda ) => throw new NotSupportedException();
+
+        public TDelegate TryCompile<TDelegate>( Expression<TDelegate> lambda ) where TDelegate : Delegate => throw new NotSupportedException();
     }
 
     private sealed class NameIs( string name ) : JsonNamingPolicy

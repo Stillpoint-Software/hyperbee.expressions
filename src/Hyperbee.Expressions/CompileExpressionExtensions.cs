@@ -32,6 +32,37 @@ public static partial class ExpressionExtensions
             : throw new InvalidOperationException( "Failed to compile expression." );
     }
 
+    /// <summary>
+    /// Compiles the lambda with a compiler of choice, and a service provider for the expressions in it
+    /// that need one.
+    /// </summary>
+    public static TDelegate Compile<TDelegate>(
+        this Expression<TDelegate> expression,
+        IServiceProvider serviceProvider,
+        IExpressionCompiler compiler ) where TDelegate : Delegate
+    {
+        ThrowIf.Null( serviceProvider, nameof( serviceProvider ) );
+        ThrowIf.Null( compiler, nameof( compiler ) );
+
+        return SetServiceProvider( expression, serviceProvider ) is Expression<TDelegate> replacedExpression
+            ? compiler.Compile( replacedExpression )
+            : throw new InvalidOperationException( "Failed to compile expression." );
+    }
+
+    /// <inheritdoc cref="Compile{TDelegate}(Expression{TDelegate},IServiceProvider,IExpressionCompiler)"/>
+    public static Delegate Compile(
+        this LambdaExpression expression,
+        IServiceProvider serviceProvider,
+        IExpressionCompiler compiler )
+    {
+        ThrowIf.Null( serviceProvider, nameof( serviceProvider ) );
+        ThrowIf.Null( compiler, nameof( compiler ) );
+
+        return SetServiceProvider( expression, serviceProvider ) is LambdaExpression replacedExpression
+            ? compiler.Compile( replacedExpression )
+            : throw new InvalidOperationException( "Failed to compile expression." );
+    }
+
     // The last copy of each tree that has a block in it, so that compiling again with the same provider
     // reuses the state machine of the block, which takes most of the time
 

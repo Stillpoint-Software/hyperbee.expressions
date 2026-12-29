@@ -33,6 +33,17 @@ public static Delegate Compile(
     this LambdaExpression expression,
     IServiceProvider serviceProvider,
     bool preferInterpretation = false )
+
+// The same, with a compiler of choice
+public static TDelegate Compile<TDelegate>(
+    this Expression<TDelegate> expression,
+    IServiceProvider serviceProvider,
+    IExpressionCompiler compiler ) where TDelegate : Delegate
+
+public static Delegate Compile(
+    this LambdaExpression expression,
+    IServiceProvider serviceProvider,
+    IExpressionCompiler compiler )
 ```
 
 ### Example
@@ -58,6 +69,16 @@ var lambda = Lambda<Action>( expr );
 var fn = lambda.Compile( serviceProvider );
 fn();
 ```
+
+### With another compiler
+
+```csharp
+var fn = lambda.Compile( serviceProvider, HyperbeeExpressionCompiler.Instance );
+```
+
+Give the provider and the compiler in one call. `Compile( serviceProvider )` does not change the tree, so
+compiling the same tree afterwards with `HyperbeeCompiler.Compile( lambda )` has no provider, and throws
+"Service provider is not available" when the tree needs one.
 
 ---
 
