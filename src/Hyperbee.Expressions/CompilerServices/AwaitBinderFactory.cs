@@ -65,6 +65,13 @@ internal static class AwaitBinderFactory
         }
     }
 
+    // The result type of a task that has no result, such as Task.CompletedTask or the task of an async
+    // method. The runtime declares them as Task and keeps this type internal.
+
+    private static readonly Type VoidTaskResultType = typeof( Task ).Assembly.GetType( "System.Threading.Tasks.VoidTaskResult" );
+
+    public static bool IsVoidResult( Type resultType ) => resultType == typeof( IVoidResult ) || resultType == VoidTaskResultType;
+
     private static AwaitBinder Create( Type awaitableType )
     {
         // The result type is the one of Task<T>. A type that derives from it can have other type
@@ -72,8 +79,14 @@ internal static class AwaitBinderFactory
 
         for ( var type = awaitableType; type != null; type = type.BaseType )
         {
-            if ( type.IsGenericType && type.GetGenericTypeDefinition() == typeof( Task<> ) )
-                return CreateGenericTaskAwaitBinder( awaitableType, type.GetGenericArguments()[0] );
+            if ( !type.IsGenericType || type.GetGenericTypeDefinition() != typeof( Task<> ) )
+                continue;
+
+            var resultType = type.GetGenericArguments()[0];
+
+            return resultType == VoidTaskResultType
+                ? CreateTaskAwaitBinder( awaitableType )
+                : CreateGenericTaskAwaitBinder( awaitableType, resultType );
         }
 
         if ( awaitableType.IsGenericType && awaitableType.GetGenericTypeDefinition() == typeof( ValueTask<> ) )

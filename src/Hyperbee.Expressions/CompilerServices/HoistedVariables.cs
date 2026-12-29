@@ -14,6 +14,17 @@ namespace Hyperbee.Expressions.CompilerServices;
 
 internal static class HoistedVariables
 {
+    // The types of the fields that DefineFields defines
+
+    public static IEnumerable<Type> FieldTypes( LinkedDictionary<ParameterExpression, ParameterExpression> scopedVariables )
+    {
+        foreach ( var (_, variable) in scopedVariables.EnumerateItems( LinkedNode.Current ) )
+        {
+            if ( !variable.Type.IsByRefLike )
+                yield return variable.Type;
+        }
+    }
+
     // Define one field per hoisted variable, returning the generated field names.
 
     public static Dictionary<ParameterExpression, FieldBuilder> DefineFields(

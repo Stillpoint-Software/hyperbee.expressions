@@ -27,7 +27,7 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// </remarks>
 internal abstract class CoroutineStateMachineBuilder<TResult>
 {
-    protected readonly ModuleBuilder ModuleBuilder;
+    protected ModuleBuilder ModuleBuilder { get; private set; }
     protected readonly string TypeName;
 
     protected CoroutineStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName )
@@ -60,6 +60,16 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
             CanEmitIntoType = canEmitIntoType
         };
 
+        // A module that is saved to a file has to hold every machine
+
+        if ( CoroutineBuilderContext.Current is not ICoroutineModuleProvider )
+        {
+            ModuleBuilder = NonPublicTypeModule.GetOrCreate(
+                ModuleBuilder,
+                MachineBaseType,
+                HoistedVariables.FieldTypes( context.LoweringInfo.ScopedVariables ) );
+        }
+
         // A builder that can emit into a MethodBuilder makes MoveNext the machine's own
         // method. Otherwise the body becomes a delegate the machine holds in a field, which
         // is the only option for a compiler that cannot emit into a type under construction.
@@ -70,6 +80,11 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
 
         return BuildStartExpression( id, context, stateMachineType, assignments );
     }
+
+    /// <summary>
+    /// The type that the state machine derives from.
+    /// </summary>
+    protected abstract Type MachineBaseType { get; }
 
     /// <summary>
     /// Defines the state machine type with MoveNext emitted into it, and closes the type.

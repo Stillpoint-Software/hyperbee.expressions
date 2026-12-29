@@ -122,7 +122,7 @@ internal sealed class VisibilityScanner : DeepVisitor
         return false;
     }
 
-    private static bool IsVisible( Type type )
+    internal static bool IsVisible( Type type )
     {
         if ( type == null )
             return true;

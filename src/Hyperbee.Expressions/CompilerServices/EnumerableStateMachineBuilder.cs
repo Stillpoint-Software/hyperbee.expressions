@@ -35,6 +35,8 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
 
     private static readonly Type BaseType = typeof( EnumerableStateMachineBase<> ).MakeGenericType( typeof( TResult ) );
 
+    protected override Type MachineBaseType => BaseType;
+
     public EnumerableStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName )
         : base( moduleBuilder, typeName )
     {
