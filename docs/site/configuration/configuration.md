@@ -3,6 +3,7 @@ layout: default
 title: Configuration
 has_children: true
 nav_order: 3
+description: "Options for how Hyperbee.Expressions compiles async and enumerable blocks, and for dependency injection."
 ---
 
 # Configuration

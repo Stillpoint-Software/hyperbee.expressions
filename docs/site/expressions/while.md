@@ -3,6 +3,7 @@ layout: default
 title: While
 parent: Expressions
 nav_order: 7
+description: "Write a while loop in a .NET expression tree, with break and continue."
 ---
 
 # While

@@ -6,11 +6,11 @@
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageId>Hyperbee.Expressions.Abstractions</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>expression-tree;expressions;abstractions;compiler;coroutine</PackageTags>
+    <PackageTags>expression-tree;expression-trees;expressions;abstractions;expression-compiler;compiler;coroutine;state-machine</PackageTags>
     <IsPackable>true</IsPackable>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Expressions Abstractions</Title>
-    <Description>Compiler and coroutine contracts shared by Hyperbee.Expressions and its compilers.</Description>
+    <Description>The contracts between Hyperbee.Expressions and the compilers of .NET expression trees: IExpressionCompiler, and the interfaces that let a compiler emit the body of an async or enumerable block. Has no dependencies. Install Hyperbee.Expressions to write expressions.</Description>
   </PropertyGroup>
 
   <ItemGroup>

@@ -3,6 +3,7 @@ layout: default
 title: Using
 parent: Expressions
 nav_order: 8
+description: "Dispose of an IDisposable in a .NET expression tree with Using."
 ---
 
 # Using
@@ -38,18 +39,18 @@ using static Hyperbee.Expressions.ExpressionExtensions;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
 
-// Equivalent to: using (var conn = new SqlConnection(connString)) { ... }
-var conn = Variable( typeof(SqlConnection), "conn" );
+// Equivalent to: using ( var reader = new StringReader( "first\nsecond" ) ) { reader.ReadLine() }
+var reader = Variable( typeof(StringReader), "reader" );
 
 var usingExpr = Using(
-    conn,
-    New( typeof(SqlConnection).GetConstructor([typeof(string)])!, Constant( connectionString ) ),
-    Call( conn, typeof(SqlConnection).GetMethod("Open")! )
+    reader,
+    New( typeof(StringReader).GetConstructor([typeof(string)])!, Constant( "first\nsecond" ) ),
+    Call( reader, typeof(StringReader).GetMethod("ReadLine")! )
 );
 
-var lambda = Lambda<Action>( usingExpr );
+var lambda = Lambda<Func<string>>( usingExpr );
 var fn = lambda.Compile();
-fn();   // connection is opened and then disposed
+var result = fn();   // "first", and the reader is disposed
 ```
 
 ### Anonymous Using (No Variable)
@@ -57,7 +58,7 @@ fn();   // connection is opened and then disposed
 ```csharp
 // When you don't need to reference the resource inside the body
 var usingExpr = Using(
-    New( typeof(MyResource).GetConstructor(Type.EmptyTypes)! ),  // disposable
+    New( typeof(MemoryStream).GetConstructor(Type.EmptyTypes)! ),  // disposable
     Call( typeof(Console).GetMethod("WriteLine", [typeof(string)])!, Constant( "working" ) )
 );
 ```
@@ -65,16 +66,17 @@ var usingExpr = Using(
 ### Nested Using
 
 ```csharp
-var outer = Variable( typeof(OuterResource), "outer" );
-var inner = Variable( typeof(InnerResource), "inner" );
+// The inner resource is disposed first
+var stream = Variable( typeof(MemoryStream), "stream" );
+var reader = Variable( typeof(StreamReader), "reader" );
 
 var usingExpr = Using(
-    outer,
-    New( typeof(OuterResource).GetConstructor(Type.EmptyTypes)! ),
+    stream,
+    New( typeof(MemoryStream).GetConstructor([typeof(byte[])])!, Constant( "text"u8.ToArray() ) ),
     Using(
-        inner,
-        Call( outer, typeof(OuterResource).GetMethod("CreateInner")! ),
-        Call( inner, typeof(InnerResource).GetMethod("Execute")! )
+        reader,
+        New( typeof(StreamReader).GetConstructor([typeof(Stream)])!, stream ),
+        Call( reader, typeof(StreamReader).GetMethod("ReadToEnd")! )
     )
 );
 ```
@@ -82,14 +84,13 @@ var usingExpr = Using(
 ### Inside an Async Block
 
 ```csharp
-var reader = Variable( typeof(StreamReader), "reader" );
+var reader = Variable( typeof(StringReader), "reader" );
 
 var asyncBlock = BlockAsync(
-    [reader],
     Using(
         reader,
-        New( typeof(StreamReader).GetConstructor([typeof(string)])!, Constant( "data.txt" ) ),
-        Await( Call( reader, typeof(StreamReader).GetMethod("ReadToEndAsync") ) )
+        New( typeof(StringReader).GetConstructor([typeof(string)])!, Constant( "some text" ) ),
+        Await( Call( reader, typeof(StringReader).GetMethod("ReadToEndAsync", Type.EmptyTypes)! ) )
     )
 );
 ```
@@ -102,4 +103,5 @@ var asyncBlock = BlockAsync(
 - If `disposable` evaluates to `null`, no exception is thrown -- null is checked before calling `Dispose()`.
 - The `variable` parameter (when provided) is bound to the value of `disposable` and is accessible
   inside `body`. It must match the type of `disposable`.
-- Both `IDisposable` and `IAsyncDisposable` are supported.
+- Only `IDisposable` is supported. For a type that has only `IAsyncDisposable`, `Using` throws `ArgumentException`.
+  Await its `DisposeAsync()` in a `TryFinally` instead.

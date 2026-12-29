@@ -3,12 +3,13 @@ layout: default
 title: Async Block
 parent: Expressions
 nav_order: 1
+description: "Build an async block in a .NET expression tree with BlockAsync, and compile it to a delegate that returns a Task."
 ---
 
 # Async Block
 
 `AsyncBlockExpression` represents an asynchronous code block. When compiled, it automatically generates
-a `IAsyncStateMachine` state machine that executes `AwaitExpression` nodes asynchronously, suspending
+an `IAsyncStateMachine` state machine that executes `AwaitExpression` nodes asynchronously, suspending
 and resuming across `await` points.
 
 The block returns `Task` (for void result) or `Task<T>` (when the last expression produces a value).
@@ -68,18 +69,25 @@ var fn = lambda.Compile();
 await fn();
 ```
 
-### Using with Compiler Options
+### With Runtime Options
 
 ```csharp
-var options = new ExpressionRuntimeOptions { Optimize = true };
+var a = Variable( typeof(int), "a" );
+var options = new ExpressionRuntimeOptions { Optimize = false };
 
 var asyncBlock = BlockAsync(
-    [a],
-    Assign( a, Await( someTask ) ),
-    a,
+    new[] { a },
+    new Expression[]
+    {
+        Assign( a, Await( Constant( Task.FromResult( 42 ) ) ) ),
+        a
+    },
     options
 );
 ```
+
+With options, pass the expressions as an array. A collection expression, as in `[a, b]`, doesn't compile there,
+because the overloads for arrays and for `ReadOnlyCollection` both accept it.
 
 ---
 
@@ -92,8 +100,8 @@ the last expression produces a value of type `T`.
 
 ## Notes
 
-- `AwaitExpression` nodes must appear directly inside an `AsyncBlockExpression`. Awaiting outside an
-  async block is not supported.
+- Put each `Await` inside a `BlockAsync`, at any depth. An `Await` outside of one blocks the thread until the
+  task completes.
 - A block needs no await. Without one it runs to its end when called, and its task is complete.
 - Variables declared in the block are hoisted to state machine fields to survive suspension points.
 - Nested `AsyncBlockExpression` blocks are supported -- each generates its own state machine.

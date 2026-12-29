@@ -3,6 +3,7 @@ layout: default
 title: Debug
 parent: Expressions
 nav_order: 9
+description: "Call a debug delegate from inside a .NET expression tree, always or on a condition."
 ---
 
 # Debug
@@ -55,6 +56,8 @@ lambda.Compile()();
 ### Conditional Debug Point
 
 ```csharp
+var x = Variable( typeof(int), "x" );
+
 // Only fires when x > 10
 Action<int> breakpoint = value => Console.WriteLine( $"[break] {value}" );
 

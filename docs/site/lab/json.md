@@ -3,6 +3,7 @@ layout: default
 title: JSON
 parent: Lab
 nav_order: 2
+description: "Deserialize JSON and run JSONPath queries in a .NET expression tree."
 ---
 
 # JSON
@@ -30,8 +31,8 @@ JsonExpression Json( Expression inputExpression, Type targetType = null )
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `inputExpression` | `Expression` | JSON string, `Stream`, `byte[]`, or `JsonElement` |
-| `targetType` | `Type?` | Target deserialization type. When `null`, returns `JsonElement` |
+| `inputExpression` | `Expression` | A JSON string or a `Stream`. A `Stream` is read with an `Await`, so use it inside a `BlockAsync` |
+| `targetType` | `Type` | Target deserialization type. When `null`, returns `JsonElement` |
 
 ### Usage
 
@@ -50,7 +51,7 @@ var expr = Block(
 );
 
 var lambda = Lambda<Func<Person>>( expr );
-var fn = lambda.Compile( serviceProvider );
+var fn = lambda.Compile();
 var result = fn();
 // result.Name == "Alice", result.Age == 30
 ```
@@ -102,7 +103,7 @@ var names = Variable( typeof(IEnumerable<JsonElement>), "names" );
 
 var asyncBlock = BlockAsync(
     [response, names],
-    Assign( response, Await( ReadText( Fetch( Constant( "https://api.example.com/users" ) ) ) ) ),
+    Assign( response, Await( ReadText( Fetch( Constant( "" ), Constant( "https://api.example.com/users" ) ) ) ) ),
     Assign( names, JsonPath( Json( response ), Constant( "$.data[*].name" ) ) ),
     names
 );
@@ -113,7 +114,6 @@ var asyncBlock = BlockAsync(
 ## Notes
 
 - `JsonExpression` uses `System.Text.Json.JsonSerializer` internally.
-- For custom `JsonSerializerOptions`, the options are resolved from `IServiceProvider` when
-  `Compile(serviceProvider)` is called.
+- For custom `JsonSerializerOptions`, register them in the container and compile with `Compile(serviceProvider)`.
 - `JsonPathExpression` supports RFC 9535 JSONPath syntax via the `Hyperbee.Json` library.
 - See [Fetch](fetch.md) for HTTP integration.

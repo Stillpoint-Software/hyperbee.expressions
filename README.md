@@ -1,221 +1,204 @@
-# Welcome to Hyperbee Expressions
+# Hyperbee.Expressions: async, yield, foreach and using for .NET expression trees
 
-This repository contains libraries for extending and compiling C# expression trees.
+`Hyperbee.Expressions` adds the parts of C# that `System.Linq.Expressions` lacks: `await`, `yield return`, `for`, `foreach`, `while`,
+`using`, string formatting and dependency injection. You build a tree from these nodes, compile it to a delegate, and call it.
 
-## Packages
+`BlockAsync` and `BlockEnumerable` become real state machines, as in C#. An `await` in a tree doesn't block a thread.
 
-| Package | Description |
-| ------- | ----------- |
-| **Hyperbee.Expressions** | Extended expression tree nodes for async workflows, iterators, resource management, and looping constructs. |
-| **Hyperbee.Expressions.Abstractions** | The compiler and coroutine contracts, so a compiler can plug in without depending on this library. |
-| **Hyperbee.Expressions.Lab** | Experimental expression types: HTTP fetch, JSON parsing, collection map and reduce. |
-
-The expression compiler lives in its own repository, [hyperbee.expressions.compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
-
-## Target frameworks
-
-| Package                              | Targets                          | Oldest consumer
-|:-------------------------------------|:---------------------------------|:----------------
-| Hyperbee.Expressions                 | `net11.0;net10.0;netstandard2.1` | net8.0
-| Hyperbee.Expressions.Abstractions    | `net11.0;net10.0;netstandard2.1` | net8.0
-| Hyperbee.Expressions.Lab             | `net11.0;net10.0`                | net10.0
-
-`net8.0` and `net9.0` both reached end of support on 2026-11-10 and are no longer built
-directly. The first two packages add `netstandard2.1` in their place, so a `net8.0` or
-`net9.0` project resolves that asset and keeps working. `Hyperbee.Expressions.Lab` is
-runtime-only on `net10.0` and above.
-
-Building this repository requires the .NET 11 SDK; the older targeting packs come from
-NuGet, so one SDK covers every target.
-
-## Hyperbee.Expressions
-
-`Hyperbee.Expressions` extends the capabilities of standard expression trees to handle asynchronous workflows and other 
-language constructs.
-
-### Features
-
-* **Async Expressions**
-    * `AwaitExpression`: An expression that represents an await operation.
-    * `AsyncBlockExpression`: An expression that represents an asynchronous code block.
-
-* **Yield Expressions**
-    * `YieldExpression`: An expression that represents a yield return or break statement.
-    * `EnumerableBlockExpression`: An expression that represents an enumerable code block.
-
-* **Using Expression**
-    * `UsingExpression`: An expression that automatically disposes IDisposable resources.
-
-* **Looping Expressions**
-    * `WhileExpression`: An expression that represents a while loop.
-    * `ForExpression`: An expression that represents a for loop.
-    * `ForEachExpression`: An expression that represents a foreach loop.
-
-* **Other Expressions**
-    * `StringFormatExpression`: An expression that creates a string using a supplied format string and parameters.
-    * `ConfigurationExpression`: An expression that allows access to IConfiguration.
-    * `InjectExpression`: An expression that allows for depency inject from a IServiceProvider.
-    * `DebugExpression`: An expression that helps when debugging expression trees.
-
-* Supports Fast Expression Compiler (FEC) for improved performance.
-
-* Supports interpreted expression trees using `lambda.Compile(preferInterpretation: true)`. 
-    ```csharp
-    var lambda = Expression.Lambda<Func<int>>(Expression.Constant(1));
-    var interpetedLambda = lambda.Compile(preferInterpretation: true);
-    ```
-
-### Examples
-
-#### Asynchronous Expressions
-
-The following example demonstrates how to create an asynchronous expression tree.
-
-When the expression tree is compiled, the `AsyncBlockExpression` will auto-generate a state machine that executes 
-`AwaitExpressions` in the block asynchronously.
-
-```csharp
-
-public class Example
-{
-    public async Task ExampleAsync()
-    {
-        // Create an async block that calls async methods and assigns their results
-        var instance = Constant( this );
-        var result1 = Variable( typeof(int), "result1" );
-        var result2 = Variable( typeof(int), "result2" );
-
-        var asyncBlock = BlockAsync(
-            [result1, result2],
-            Assign( result1, Await(
-                Call( instance, nameof(FirstAsyncMethod), Type.EmptyTypes )
-            ) ),
-            Assign( result2, Await(
-                Call( instance, nameof(SecondAsyncMethod), Type.EmptyTypes, result1 )
-            ) )
-        );
-
-        // Compile and execute the async block
-        var lambda = Lambda<Func<Task<int>>>( asyncBlock );
-        var compiledLambda = lambda.Compile();
-        var resultValue2 = await compiledLambda();
-
-        Console.WriteLine( $"Second async method result: {resultValue2}" );
-    }
-
-    public static async Task<int> FirstAsyncMethod()
-    {
-        await Task.Delay( 1000 ); // Simulate async work
-        return 42; // Example result
-    }
-
-    public static async Task<int> SecondAsyncMethod( int value )
-    {
-        await Task.Delay( 1000 ); // Simulate async work
-        return value * 2; // Example result
-    }
-}
+```
+dotnet add package Hyperbee.Expressions
 ```
 
-#### Yield Expressions
-
-The following example demonstrates how to create a yield expression tree.
-
-When the expression tree is compiled, the `EnumerableBlockExpression` will auto-generate a state machine that executes
-`YieldExpressions` in the block.
-
 ```csharp
-public class Example
-{
-    public void ExampleYield()
-    {
-        // Create an enumerable block that yields values
-        var index = Variable( typeof(int), "index" );
+using System.Linq.Expressions;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
 
-        var enumerableBlock = BlockEnumerable(
-            [index],
-            For( Assign( index, Constant( 0 ) ), LessThan( index, Constant( 10 ) ), PostIncrementAssign( index ),
-                Yield( index )
-            )
-        );
+// async ( client, url ) => ( await client.GetStringAsync( url ) ).Length
+var client = Parameter( typeof( HttpClient ), "client" );
+var url = Parameter( typeof( string ), "url" );
 
-        // Compile and execute the enumerable block
-        var lambda = Lambda<Func<IEnumerable<int>>>( enumerableBlock );
-        var compiledLambda = lambda.Compile();
-        var enumerable = compiledLambda();
+var body = BlockAsync(
+    Property( Await( Call( client, "GetStringAsync", null, url ) ), "Length" )
+);
 
-        foreach( var value in enumerable )
-        {
-            Console.WriteLine( $"Yielded value: {value}" );
-        }
-    }
-}
+var getLength = Lambda<Func<HttpClient, string, Task<int>>>( body, client, url ).Compile();
+
+var length = await getLength( new HttpClient(), "https://example.com" );
 ```
 
-#### Using Expression
+Targets `net11.0`, `net10.0` and `netstandard2.1`. A project on .NET 8 or 9 uses the `netstandard2.1` build. MIT licensed.
 
-The following example demonstrates how to create a Using expression.
+[Documentation](https://stillpoint-software.github.io/hyperbee.expressions/) ·
+[Expression types](https://stillpoint-software.github.io/hyperbee.expressions/expressions/expressions.html) ·
+[Comparison](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html)
+
+## When to use it
+
+**Use Hyperbee.Expressions when:**
+
+- An expression tree has to `await`, or has to produce a lazy sequence. The C# compiler refuses an `async` lambda as an expression tree, and
+  `System.Linq.Expressions` has no node for `await` or `yield`.
+- You generate code at runtime, such as handlers, pipelines, mappers or rules, and want loops and `using` without writing labels and
+  `try`/`finally` by hand.
+- You want to choose the compiler. The trees run with `Expression.Compile()`, its interpreter,
+  [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) and the
+  [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
+
+**Use something else when:**
+
+- **The code is known when you build.** Write C#.
+- **You want to run code from text.** [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs) is a C#-like scripting language that compiles
+  to these expressions.
+- **The tree is synchronous and simple.** `System.Linq.Expressions` has `Loop` and `TryFinally`, and needs no package.
+- **You prefer to write statements in callbacks.** [DotNext.Metaprogramming](https://dotnet.github.io/dotNext/features/metaprogramming/index.html)
+  builds async lambdas that way. See the [comparison](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html).
+- **You target Native AOT.** A state machine is a type that is generated at runtime, and Native AOT doesn't allow that.
+
+## What it adds
+
+| C# | Expression | |
+| -- | ---------- | - |
+| `async` block | [`BlockAsync( ... )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/async-block.html) | A `Task` or `Task<T>` |
+| `await` | [`Await( task )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/await.html) | Any awaitable type |
+| Iterator | [`BlockEnumerable( ... )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/enumerable-block.html) | A lazy `IEnumerable<T>` |
+| `yield return`, `yield break` | [`YieldReturn( value )`, `YieldBreak()`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/yield.html) | |
+| `for` | [`For( init, test, iteration, body )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/for.html) | With break and continue |
+| `foreach` | [`ForEach( collection, item, body )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/foreach.html) | Disposes the enumerator |
+| `while` | [`While( test, body )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/while.html) | |
+| `using` | [`Using( variable, disposable, body )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/using.html) | |
+| `string.Format` | [`StringFormat( format, args )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/string-format.html) | |
+| Service lookup | [`Inject<T>()`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/inject.html) | From an `IServiceProvider` |
+| Configuration | [`ConfigurationValue<T>( key )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/configuration-value.html) | From an `IConfiguration` |
+| Debug callback | [`Debug( action, args )`](https://stillpoint-software.github.io/hyperbee.expressions/expressions/debug.html) | |
+
+An `Await` works inside loops, conditions, `switch`, `try`, `catch` and `finally`, and as a part of a larger expression.
+
+## Examples
+
+### Yield a sequence
 
 ```csharp
-public class Example
-{
-    private class DisposableResource : IDisposable
-    {
-        public bool IsDisposed { get; private set; }
-        public void Dispose() => IsDisposed = true;
-    }
+using System.Linq.Expressions;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
 
-    public void ExampleUsing()
-    {
-        var resource = new TestDisposableResource();
+var i = Variable( typeof( int ), "i" );
 
-        var disposableExpression = Expression.Constant( resource, typeof( TestDisposableResource ) );
-        var bodyExpression = Expression.Empty(); // Actual body isn't important
+var body = BlockEnumerable(
+    [i],
+    For( Assign( i, Constant( 0 ) ), LessThan( i, Constant( 3 ) ), PostIncrementAssign( i ),
+        YieldReturn( Multiply( i, i ) )
+    )
+);
 
-        var usingExpression = ExpressionExtensions.Using( 
-            disposableExpression, 
-            bodyExpression 
-        );
-
-        var compiledLambda = Expression.Lambda<Action>( reducedExpression ).Compile();
-
-        compiledLambda();
-
-        Console.WriteLine( $"Resource was disposed {resource.IsDisposed}." );
-    }
-}
+var squares = Lambda<Func<IEnumerable<int>>>( body ).Compile();
+var result = string.Join( ", ", squares() ); // 0, 1, 4
 ```
 
-## Works with the Hyperbee Expression Compiler
+### Loop over a collection and await
 
-Everything here reduces to standard expression trees, so any compiler that accepts a
-`LambdaExpression` can run it, the System compiler included. These expressions are designed to
-pair with the [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler)
-(HEC), which is where they perform best.
+```csharp
+using System.Linq.Expressions;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
 
-- **Compilation is 9.3-48x faster** than the System compiler, with 29-57% fewer allocations.
-- **Coroutines gain the most.** `BlockAsync` and `BlockEnumerable` compile about twice as fast,
-  and the compiled state machines run 16-24x faster, because HEC emits the `MoveNext` body
-  directly into the state machine type instead of leaving a delegate to invoke on every resume.
-- **Nothing here requires it.** HEC plugs in through the contracts in
-  `Hyperbee.Expressions.Abstractions`, so the dependency is optional and one-directional.
+Func<int, Task<int>> getPrice = async id =>
+{
+    await Task.Delay( 1 );
+    return id * 10;
+};
+
+var id = Variable( typeof( int ), "id" );
+var sum = Variable( typeof( int ), "sum" );
+
+var body = BlockAsync(
+    [sum],
+    ForEach( Constant( new[] { 1, 2, 3 } ), id,
+        AddAssign( sum, Await( Invoke( Constant( getPrice ), id ) ) )
+    ),
+    sum
+);
+
+var total = await Lambda<Func<Task<int>>>( body ).Compile()(); // 60
+```
+
+### Dispose a resource
+
+```csharp
+using System.Linq.Expressions;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
+
+var reader = Variable( typeof( StringReader ), "reader" );
+
+var body = Using(
+    reader,
+    New( typeof( StringReader ).GetConstructor( [typeof( string )] )!, Constant( "first\nsecond" ) ),
+    Call( reader, "ReadLine", null )
+);
+
+var result = Lambda<Func<string>>( body ).Compile()(); // first
+```
+
+## Faster with the Hyperbee Expression Compiler
+
+The [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler) (HEC) is an optional package that replaces
+`lambda.Compile()`:
 
 ```
 dotnet add package Hyperbee.Expressions.Compiler
 ```
 
-See the [compiler repository](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler)
-for its documentation, benchmarks and architecture.
+```csharp
+using System.Linq.Expressions;
+using Hyperbee.Expressions.Compiler;
+using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
+
+var lambda = Lambda<Func<Task<int>>>( BlockAsync( Await( Constant( Task.FromResult( 42 ) ) ) ) );
+
+var run = HyperbeeCompiler.Compile( lambda ); // instead of lambda.Compile()
+var result = await run(); // 42
+```
+
+In the [compiler's benchmarks](https://stillpoint-software.github.io/hyperbee.expressions.compiler/performance.html):
+
+- **An async or enumerable block runs 14-23x as fast** as with the System compiler when it doesn't suspend. When it does suspend, scheduling takes most
+  of the time, and all compilers take about the same.
+- **It compiles faster too**, from 35% faster for an async block with captured variables to 2.1x as fast for an enumerable block.
+
+## Packages
+
+| Package | What it has | Targets |
+| ------- | ----------- | ------- |
+| [Hyperbee.Expressions](https://www.nuget.org/packages/Hyperbee.Expressions) | The expressions above | `net11.0`, `net10.0`, `netstandard2.1` |
+| [Hyperbee.Expressions.Lab](https://www.nuget.org/packages/Hyperbee.Expressions.Lab) | Experimental: HTTP fetch, JSON, JSONPath, map and reduce | `net11.0`, `net10.0`, `netstandard2.1` |
+| [Hyperbee.Expressions.Abstractions](https://www.nuget.org/packages/Hyperbee.Expressions.Abstractions) | The contracts that a compiler implements. The other packages bring it with them | `net11.0`, `net10.0`, `netstandard2.1` |
+
+.NET 8 and 9 reached end of support on 2026-11-10. The `netstandard2.1` builds are there for projects that still use them.
+
+To build this repository, install the .NET 11 SDK. It covers every target.
+
+## Documentation
+
+- [Expression types](https://stillpoint-software.github.io/hyperbee.expressions/expressions/expressions.html)
+- [Comparison with System.Linq.Expressions and DotNext](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html)
+- [Runtime options](https://stillpoint-software.github.io/hyperbee.expressions/configuration/runtime-options.html)
+- [Dependency injection](https://stillpoint-software.github.io/hyperbee.expressions/configuration/dependency-injection.html)
+- [Lab](https://stillpoint-software.github.io/hyperbee.expressions/lab/lab.html)
+- [`llms.txt`](https://stillpoint-software.github.io/hyperbee.expressions/llms.txt), an index of these pages for AI tools
 
 ## Credits
 
-Special thanks to:
-
-- Sergey Tepliakov - [Dissecting the async methods in C#](https://devblogs.microsoft.com/premier-developer/dissecting-the-async-methods-in-c/).
-- [Fast Expression Compiler](https://github.com/dadhi/FastExpressionCompiler) for improved performance. :heart:
-- [Just The Docs](https://github.com/just-the-docs/just-the-docs) for the documentation theme.
+- Sergey Tepliakov, for [Dissecting the async methods in C#](https://devblogs.microsoft.com/premier-developer/dissecting-the-async-methods-in-c/)
+- [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) by Maksim Volkau :heart:
+- [Just The Docs](https://github.com/just-the-docs/just-the-docs), the documentation theme
 
 ## Contributing
 
-We welcome contributions! Please see our [Contributing Guide](https://github.com/Stillpoint-Software/.github/blob/main/.github/CONTRIBUTING.md) 
-for more details
+See the [contributing guide](https://github.com/Stillpoint-Software/.github/blob/main/.github/CONTRIBUTING.md).
+
+## License
+
+Licensed under the [MIT License](https://github.com/Stillpoint-Software/hyperbee.expressions/blob/main/LICENSE).

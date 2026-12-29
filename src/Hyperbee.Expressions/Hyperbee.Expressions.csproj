@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <Nullable>disable</Nullable>
@@ -6,11 +6,11 @@
     <Authors>Stillpoint Software, Inc.</Authors>
     <PackageId>Hyperbee.Expressions</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>expression-tree;expressions;async;await;expression-extension</PackageTags>
+    <PackageTags>expression-tree;expression-trees;expressions;linq;lambda;async;await;async-await;yield;iterator;ienumerable;state-machine;foreach;using;code-generation;metaprogramming;dependency-injection</PackageTags>
     <IsPackable>true</IsPackable>
     <Copyright>Stillpoint Software, Inc.</Copyright>
     <Title>Hyperbee Expressions</Title>
-    <Description>Async and Await for .NET Expression Trees.</Description>
+    <Description>Adds async/await, yield return, for, foreach, while, using, string formatting and dependency injection to .NET expression trees (System.Linq.Expressions). Async and enumerable blocks become real state machines. The trees run with Expression.Compile(), its interpreter, FastExpressionCompiler and Hyperbee.Expressions.Compiler.</Description>
   </PropertyGroup>
 
   <PropertyGroup>

@@ -3,6 +3,7 @@ layout: default
 title: For
 parent: Expressions
 nav_order: 5
+description: "Write a for loop in a .NET expression tree, with break, continue and scoped variables."
 ---
 
 # For
@@ -73,6 +74,7 @@ Console.WriteLine( fn() );  // 45
 var i = Variable( typeof(int), "i" );
 
 var forExpr = For(
+    [i],
     Assign( i, Constant( 0 ) ),
     LessThan( i, Constant( 100 ) ),
     PostIncrementAssign( i ),
@@ -103,7 +105,10 @@ var forExpr = For(
 ### Inside an Async Block
 
 ```csharp
+var i = Variable( typeof(int), "i" );
+
 var asyncBlock = BlockAsync(
+    [i],
     For(
         Assign( i, Constant( 0 ) ),
         LessThan( i, Constant( 3 ) ),

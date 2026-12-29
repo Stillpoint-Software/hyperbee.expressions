@@ -3,6 +3,7 @@ layout: default
 title: Yield
 parent: Expressions
 nav_order: 4
+description: "Use yield return and yield break in a .NET expression tree with YieldReturn and YieldBreak."
 ---
 
 # Yield
