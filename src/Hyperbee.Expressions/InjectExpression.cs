@@ -49,6 +49,10 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
             throw new InvalidOperationException( "Service provider is not available." );
         }
 
+        // Not of its own class, which is not public when the provider is that of a scope
+
+        var provider = Constant( _serviceProvider, typeof( IServiceProvider ) );
+
         // A struct is compared before it is unboxed, because it has no null to show that it is missing
 
         var isStruct = _type.IsValueType && Nullable.GetUnderlyingType( _type ) == null;
@@ -58,12 +62,12 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
             ? Call(
                 null,
                 GetServiceMethodInfo,
-                Constant( _serviceProvider )
+                provider
             )
             : Call(
                 null,
                 GetKeyedServiceMethodInfo,
-                [Constant( _serviceProvider ), Constant( Key )]
+                [provider, Constant( Key )]
             );
 
         var defaultExpression = DefaultValue ??
@@ -91,13 +95,13 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
 
         Expression GetStruct() => Key == null
             ? Call(
-                Constant( _serviceProvider, typeof( IServiceProvider ) ),
+                provider,
                 nameof( IServiceProvider.GetService ),
                 null,
                 Constant( _type, typeof( Type ) )
             )
             : Call(
-                Convert( Constant( _serviceProvider ), typeof( IKeyedServiceProvider ) ),
+                Convert( provider, typeof( IKeyedServiceProvider ) ),
                 nameof( IKeyedServiceProvider.GetKeyedService ),
                 null,
                 Constant( _type, typeof( Type ) ), Constant( Key, typeof( object ) )

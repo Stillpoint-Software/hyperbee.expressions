@@ -54,8 +54,8 @@ public class FetchExpression : Expression, IDependencyInjectionExpression
         if ( _serviceProvider == null )
             throw new InvalidOperationException( "IServiceProvider has not been set." );
 
-        // Create service provider constant
-        var providerConst = Constant( _serviceProvider );
+        // Not of its own class, which is not public when the provider is that of a scope
+        var providerConst = Constant( _serviceProvider, typeof( IServiceProvider ) );
 
         Expression resolveHttpClient;
 
