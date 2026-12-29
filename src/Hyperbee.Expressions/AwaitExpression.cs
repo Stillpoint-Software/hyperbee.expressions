@@ -37,14 +37,13 @@ public class AwaitExpression : Expression
     {
         if ( awaitableType.IsGenericType )
         {
-            if ( awaitableType == typeof( Task<IVoidResult> ) || awaitableType == typeof( ValueTask<IVoidResult> ) )
-                return typeof( void );
-
             var genericTypeDef = awaitableType.GetGenericTypeDefinition();
 
             if ( genericTypeDef == typeof( Task<> ) || genericTypeDef == typeof( ValueTask<> ) )
             {
-                return awaitableType.GetGenericArguments()[0];
+                var resultType = awaitableType.GetGenericArguments()[0];
+
+                return AwaitBinderFactory.IsVoidResult( resultType ) ? typeof( void ) : resultType;
             }
         }
 

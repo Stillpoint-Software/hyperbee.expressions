@@ -25,3 +25,16 @@ internal static class MethodInfoExtensions
         where T : Delegate
         => (T) method.CreateDelegate( typeof( T ) );
 }
+
+/// <summary>
+/// Stands in for <c>Assembly.IsCollectible</c>, which every runtime that this build runs on has.
+/// </summary>
+internal static class AssemblyExtensions
+{
+    private static readonly PropertyInfo Property = typeof( Assembly ).GetProperty( "IsCollectible" );
+
+    extension( Assembly assembly )
+    {
+        public bool IsCollectible => Property?.GetValue( assembly ) is true;
+    }
+}

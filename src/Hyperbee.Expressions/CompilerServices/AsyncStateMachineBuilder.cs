@@ -30,6 +30,8 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
         public const string State = "__state<>";
     }
 
+    protected override Type MachineBaseType => typeof( object );
+
     public AsyncStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName, ExpressionRuntimeOptions options )
         : base( moduleBuilder, typeName )
     {
