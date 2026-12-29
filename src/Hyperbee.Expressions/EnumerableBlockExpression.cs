@@ -76,14 +76,14 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         if ( _stateMachine != null && !ownModule )
             return _stateMachine;
 
-        var externVariables = ExternVariables.Create( Variables, Expressions );
+        var externVariables = ExternVariables.Create( Variables, Expressions, out var sharesOuterVariable );
 
         var stateMachine = YieldStateMachineBuilder.Create(
             RequireEnumerableType(),
             LoweringTransformer,
             RuntimeOptions,
             externVariables,
-            ownModule || CanEmitIntoType( externVariables ) );
+            ownModule || CanEmitIntoType( sharesOuterVariable ) );
 
         return ownModule
             ? stateMachine
@@ -110,15 +110,17 @@ public class EnumerableBlockExpression : Expression, ICoroutineBoundary
         };
     }
 
-    // The body may be emitted into the machine's own method unless it reaches a non-public
-    // member -- only a DynamicMethod is created with visibility checks skipped. The scan is a
-    // full walk, so the switch is read first and short-circuits it. A body
-    // that shares a variable with a lambda needs a closure, which a method of its own has not.
+    // A compiler that can do so may emit the body into the machine's own method, unless it reaches
+    // a non-public member -- only a DynamicMethod is created with visibility checks skipped. The
+    // scan is a full walk, so everything that is cheaper to check comes first. A body that shares a
+    // variable with a lambda needs a closure, which a method of its own has not.
 
-    private bool CanEmitIntoType( ExternVariables externVariables ) =>
+    private bool CanEmitIntoType( bool sharesOuterVariable ) =>
         (RuntimeOptions?.EmitMoveNextIntoType ?? true)
+        && CoroutineBuilderContext.Current is ICoroutineMethodBuilder
+        && !sharesOuterVariable
         && !VisibilityScanner.HasNonPublicReferences( Expressions )
-        && !SharedVariableScanner.HasSharedVariables( Variables, Expressions, externVariables );
+        && !SharedVariableScanner.HasSharedVariables( Expressions );
 
     private EnumerableLoweringInfo LoweringTransformer()
     {

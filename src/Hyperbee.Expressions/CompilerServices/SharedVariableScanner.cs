@@ -8,23 +8,16 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// <remarks>
 /// A body emitted into the state machine's own method has no closure, and the machine has no
 /// type to capture while it is being built. So a lambda or a nested coroutine that uses a
-/// variable of the body, or a body that uses one from around it, needs a delegate instead:
-/// there the compiler shares the variable as it does for any nested lambda.
+/// variable of the body needs a delegate instead: there the compiler shares the variable as it
+/// does for any nested lambda. So does a body that uses a variable from around it, which
+/// <see cref="ExternVariables.Create"/> reports.
 /// </remarks>
 internal sealed class SharedVariableScanner : DeepVisitor
 {
     private bool _found;
 
-    public static bool HasSharedVariables(
-        IReadOnlyList<ParameterExpression> variables,
-        IReadOnlyList<Expression> expressions,
-        ExternVariables externVariables )
+    public static bool HasSharedVariables( IReadOnlyList<Expression> expressions )
     {
-        // Those in externVariables travel by field, so the body does not share them.
-
-        if ( externVariables == null && FreeVariableScanner.Find( variables, expressions, out _ ).Count > 0 )
-            return true;
-
         var scanner = new SharedVariableScanner();
 
         for ( var index = 0; index < expressions.Count && !scanner._found; index++ )

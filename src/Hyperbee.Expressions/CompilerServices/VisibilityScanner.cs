@@ -46,7 +46,7 @@ internal sealed class VisibilityScanner : DeepVisitor
     protected override Expression VisitMethodCall( MethodCallExpression node )
     {
         Check( node.Method );
-        CheckArguments( node.Method, node.Arguments );
+        CheckArguments( node.Method, node );
         return base.VisitMethodCall( node );
     }
 
@@ -61,7 +61,7 @@ internal sealed class VisibilityScanner : DeepVisitor
         if ( node.Constructor != null )
         {
             Check( node.Constructor );
-            CheckArguments( node.Constructor, node.Arguments );
+            CheckArguments( node.Constructor, node );
         }
 
         return base.VisitNew( node );
@@ -78,7 +78,7 @@ internal sealed class VisibilityScanner : DeepVisitor
     protected override Expression VisitInvocation( InvocationExpression node )
     {
         if ( typeof( Delegate ).IsAssignableFrom( node.Expression.Type ) )
-            CheckArguments( node.Expression.Type.GetMethod( "Invoke" ), node.Arguments );
+            CheckArguments( node.Expression.Type.GetMethod( "Invoke" ), node );
 
         return base.VisitInvocation( node );
     }
@@ -154,13 +154,14 @@ internal sealed class VisibilityScanner : DeepVisitor
         return node;
     }
 
-    // A property that is passed by reference is assigned after the call
+    // A property that is passed by reference is assigned after the call. Reading the arguments from
+    // the node makes no list of them.
 
-    private void CheckArguments( MethodBase method, IReadOnlyList<Expression> arguments )
+    private void CheckArguments( MethodBase method, IArgumentProvider arguments )
     {
-        for ( var index = 0; index < arguments.Count && !_found; index++ )
+        for ( var index = 0; index < arguments.ArgumentCount && !_found; index++ )
         {
-            if ( HasNonPublicSetter( arguments[index] ) )
+            if ( HasNonPublicSetter( arguments.GetArgument( index ) ) )
                 _found = method.GetParameters()[index].ParameterType.IsByRef;
         }
     }
