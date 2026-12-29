@@ -38,6 +38,7 @@ internal sealed class VariableResolver : DeepVisitor
     private readonly Dictionary<Type, ParameterExpression> _awaiters = new( InitialCapacity );
 
     private readonly Dictionary<LabelTarget, Expression> _labels = [];
+    private Dictionary<AsyncBlockExpression, AsyncBlockExpression> _nested;
     private readonly LinkedDictionary<ParameterExpression, ParameterExpression> _scopedVariables;
 
     public VariableResolver(
@@ -157,9 +158,19 @@ internal sealed class VariableResolver : DeepVisitor
     protected override Expression VisitExtension( Expression node )
     {
         if ( node is AsyncBlockExpression asyncBlockExpression )
-            asyncBlockExpression.ScopedVariables = _scopedVariables;
+            node = ResolveNested( asyncBlockExpression );
 
         return ExtensionReducer.CanReduce( node ) ? Visit( node.Reduce() ) : base.VisitExtension( node );
+    }
+
+    private AsyncBlockExpression ResolveNested( AsyncBlockExpression node )
+    {
+        // A block that is used twice gets one copy, or its state machine would be built twice
+
+        if ( _nested != null && _nested.TryGetValue( node, out var resolved ) )
+            return resolved;
+
+        return (_nested ??= [])[node] = node.WithScopedVariables( _scopedVariables );
     }
 
     protected override Expression VisitLabel( LabelExpression node )

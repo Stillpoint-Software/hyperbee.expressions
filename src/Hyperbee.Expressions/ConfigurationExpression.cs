@@ -6,6 +6,7 @@ namespace Hyperbee.Expressions;
 
 public class ConfigurationExpression : Expression, IDependencyInjectionExpression
 {
+    private readonly IConfiguration _ownConfiguration;
     private IConfiguration _configuration;
     private readonly Type _type;
 
@@ -18,13 +19,18 @@ public class ConfigurationExpression : Expression, IDependencyInjectionExpressio
     public ConfigurationExpression( Type type, IConfiguration configuration, string key )
     {
         _type = type;
+        _ownConfiguration = configuration;
         _configuration = configuration;
         Key = key;
     }
 
+    // A configuration that the tree was built with is the one to use, whatever it is compiled with
+
+    internal bool HasOwnConfiguration => _ownConfiguration != null;
+
     public void SetServiceProvider( IServiceProvider serviceProvider )
     {
-        _configuration ??= serviceProvider?.GetService( typeof( IConfiguration ) ) as IConfiguration;
+        _configuration = _ownConfiguration ?? serviceProvider?.GetService( typeof( IConfiguration ) ) as IConfiguration;
     }
 
     public override ExpressionType NodeType => ExpressionType.Extension;

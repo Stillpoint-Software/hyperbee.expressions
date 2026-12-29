@@ -95,7 +95,8 @@ var fn = lambda.Compile( serviceProvider );
 ```
 
 This walks the expression tree, finds all `IDependencyInjectionExpression` nodes (including `InjectExpression`
-and `ConfigurationExpression`), sets the provider on each, then compiles the result.
+and `ConfigurationExpression`), sets the provider on a copy of each, then compiles the result. The tree
+itself does not change, so it can be compiled again with another provider.
 
 ---
 

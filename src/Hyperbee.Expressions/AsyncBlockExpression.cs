@@ -17,7 +17,7 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
     public ReadOnlyCollection<ParameterExpression> Variables { get; }
     public ExpressionRuntimeOptions RuntimeOptions { get; }
 
-    internal LinkedDictionary<ParameterExpression, ParameterExpression> ScopedVariables { get; set; }
+    internal LinkedDictionary<ParameterExpression, ParameterExpression> ScopedVariables { get; }
 
     public Expression Result => Expressions[^1];
 
@@ -56,6 +56,13 @@ public class AsyncBlockExpression : Expression, ICoroutineBoundary
 
         return new AsyncBlockExpression( variables, expressions, RuntimeOptions );
     }
+
+    // A copy, because the same block can be in more than one tree, or in one that two threads compile
+
+    internal AsyncBlockExpression WithScopedVariables( LinkedDictionary<ParameterExpression, ParameterExpression> scopedVariables ) =>
+        ReferenceEquals( scopedVariables, ScopedVariables )
+            ? this
+            : new AsyncBlockExpression( Variables, Expressions, scopedVariables, RuntimeOptions );
 
     public override bool CanReduce => true;
 
