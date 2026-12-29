@@ -3,16 +3,16 @@ layout: default
 title: Inject
 parent: Expressions
 nav_order: 11
+description: "Resolve a service from an IServiceProvider inside a .NET expression tree, with keys and defaults."
 ---
 
 # Inject
 
-`InjectExpression` resolves a service from an `IServiceProvider` at runtime. It is the expression tree
-equivalent of constructor injection or `IServiceProvider.GetRequiredService<T>()`.
+`InjectExpression` gets a service from an `IServiceProvider`. It is the expression tree equivalent of
+`IServiceProvider.GetRequiredService<T>()`.
 
-At compile time the expression tree captures the service type. At runtime the service provider is
-injected by calling `Compile(serviceProvider)` on the lambda, which replaces all `InjectExpression`
-nodes with their resolved values before compilation.
+`lambda.Compile( serviceProvider )` gives the provider to every `InjectExpression` in the tree. The service itself
+is resolved each time the delegate runs, so a transient service is a new object for each call.
 
 ---
 
@@ -35,8 +35,8 @@ using static Hyperbee.Expressions.ExpressionExtensions;
 
 ### Inject at Compile Time
 
-The idiomatic pattern is to supply the `IServiceProvider` when compiling, not when building the tree.
-This allows the tree to be built once and compiled with different containers.
+Supply the `IServiceProvider` when you compile, so that the code that builds the tree doesn't need it.
+A tree keeps the first provider that it gets. Build a new tree for another container.
 
 ```csharp
 using static System.Linq.Expressions.Expression;
@@ -51,7 +51,7 @@ var expr = Block(
 
 var lambda = Lambda<Action>( expr );
 
-// Compile with the service provider -- Inject nodes are resolved here
+// Compile with the service provider
 var fn = lambda.Compile( serviceProvider );
 fn();
 ```
@@ -90,13 +90,9 @@ public static TResult Compile<TResult>(
     bool preferInterpretation = false )
 ```
 
-```csharp
-var fn = lambda.Compile( serviceProvider );
-```
-
 This walks the expression tree, finds all `IDependencyInjectionExpression` nodes (including `InjectExpression`
-and `ConfigurationExpression`), sets the provider on a copy of each, then compiles the result. The tree
-itself does not change, so it can be compiled again with another provider.
+and `ConfigurationExpression`), sets the provider on a copy of each, then compiles the result with the System
+compiler. For another compiler, pass the provider to `Inject<T>( serviceProvider )` when you build the tree.
 
 ---
 
@@ -104,8 +100,9 @@ itself does not change, so it can be compiled again with another provider.
 
 - `InjectExpression` implements `IDependencyInjectionExpression`, which is the marker interface used
   by `Compile(serviceProvider)` to find all nodes that need a provider.
-- If no `IServiceProvider` is set and no `defaultValue` is provided, accessing the service at runtime
-  throws `InvalidOperationException`.
+- Without an `IServiceProvider`, compiling throws `InvalidOperationException`, also when there is a `defaultValue`.
+- When the service isn't registered and there is no `defaultValue`, the delegate throws `InvalidOperationException`
+  when it runs.
 - The type can be a struct, and `defaultValue` can have any type that is assignable to the service type.
 - See [Configuration Value](configuration-value.md) for `IConfiguration` access.
 - See [Dependency Injection](../configuration/dependency-injection.md) for the full DI compilation pattern.

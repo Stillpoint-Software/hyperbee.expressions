@@ -3,6 +3,7 @@ layout: default
 title: ForEach
 parent: Expressions
 nav_order: 6
+description: "Loop over any IEnumerable in a .NET expression tree with ForEach, with break and continue."
 ---
 
 # ForEach
@@ -71,6 +72,7 @@ Console.WriteLine( fn() );  // 15
 ### ForEach with Break
 
 ```csharp
+var items = Constant( new[] { 1, 2, 3, 4, 5 } );
 var item = Variable( typeof(int), "item" );
 var first = Variable( typeof(int), "first" );
 
@@ -91,6 +93,7 @@ var forEachExpr = Block(
 ### ForEach with Continue
 
 ```csharp
+var items = Constant( new[] { 1, 2, 3, 4, 5 } );
 var item = Variable( typeof(int), "item" );
 
 var forEachExpr = ForEach(

@@ -3,6 +3,7 @@ layout: default
 title: Expressions
 has_children: true
 nav_order: 2
+description: "All expression types of Hyperbee.Expressions and their factory methods: async, yield, loops, using and more."
 ---
 
 # Expressions

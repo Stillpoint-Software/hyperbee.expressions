@@ -3,6 +3,7 @@ layout: default
 title: Lab
 has_children: true
 nav_order: 5
+description: "Experimental expression types: HTTP fetch, JSON, JSONPath, map and reduce."
 ---
 
 # Lab

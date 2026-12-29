@@ -3,6 +3,7 @@ layout: default
 title: Enumerable Block
 parent: Expressions
 nav_order: 2
+description: "Build a lazy IEnumerable<T> in a .NET expression tree with BlockEnumerable and YieldReturn."
 ---
 
 # Enumerable Block

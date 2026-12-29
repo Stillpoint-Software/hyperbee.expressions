@@ -3,6 +3,7 @@ layout: default
 title: Map / Reduce
 parent: Lab
 nav_order: 3
+description: "Project and aggregate a collection in a .NET expression tree with Map and Reduce."
 ---
 
 # Map / Reduce

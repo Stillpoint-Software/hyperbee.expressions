@@ -3,6 +3,7 @@ layout: default
 title: Await
 parent: Expressions
 nav_order: 3
+description: "Await a Task, ValueTask or other awaitable in a .NET expression tree, with or without the captured context."
 ---
 
 # Await
@@ -28,7 +29,7 @@ AwaitExpression Await( Expression expression, bool configureAwait = false )
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `expression` | `Expression` | An expression that produces an awaitable (`Task`, `Task<T>`, `ValueTask<T>`, etc.) |
-| `configureAwait` | `bool` | Whether to call `.ConfigureAwait(false)`. Default: `false` |
+| `configureAwait` | `bool` | The value for `.ConfigureAwait( ... )`. With `true`, the block resumes on the captured context. Default: `false` |
 
 ---
 
@@ -51,13 +52,16 @@ var asyncBlock = BlockAsync(
 var lambda = Lambda<Func<Task<string>>>( asyncBlock );
 ```
 
-### Await with ConfigureAwait(false)
+### Resume on the Captured Context
+
+An `Await` uses `.ConfigureAwait( false )` unless you ask for something else. In C# the default is the other way
+around. Pass `configureAwait: true` when the code after the await needs the context of the caller, such as the UI thread:
 
 ```csharp
 var asyncBlock = BlockAsync(
     Await(
         Call( typeof(Task).GetMethod("Delay", [typeof(int)]), Constant( 500 ) ),
-        configureAwait: true   // emits .ConfigureAwait(false)
+        configureAwait: true   // .ConfigureAwait( true )
     )
 );
 ```
@@ -66,6 +70,8 @@ var asyncBlock = BlockAsync(
 
 ```csharp
 // Awaiting ValueTask<int>
+var result = Variable( typeof(int), "result" );
+
 var asyncBlock = BlockAsync(
     [result],
     Assign( result, Await( Call( typeof(MyService).GetMethod("GetValueTaskAsync") ) ) )
@@ -77,7 +83,7 @@ var asyncBlock = BlockAsync(
 ## Type
 
 The `Type` property returns the result type of the awaitable:
-- `Task` -> `void`
+- `Task` and `ValueTask` -> `void`
 - `Task<T>` -> `T`
 - `ValueTask<T>` -> `T`
 
@@ -85,7 +91,7 @@ The `Type` property returns the result type of the awaitable:
 
 ## Notes
 
-- `Await` must be used inside an `AsyncBlockExpression`. Using it elsewhere causes a compile-time error.
+- Put each `Await` inside a `BlockAsync`. Outside of one it blocks the thread until the task completes.
 - The enclosing `BlockAsync` wraps all awaited continuations in the generated state machine.
 - An expression with an `Await` in it evaluates its operands in the same order as one without. In
   `f() + await x`, `f` is called first.

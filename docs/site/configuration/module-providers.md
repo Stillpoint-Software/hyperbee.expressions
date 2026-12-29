@@ -3,6 +3,7 @@ layout: default
 title: Module Providers
 parent: Configuration
 nav_order: 2
+description: "Control which assembly the state machine types are emitted into, and let them be unloaded."
 ---
 
 # Module Providers
@@ -42,7 +43,7 @@ Emits state machine types into a long-lived, non-collectible dynamic assembly. T
 ```csharp
 public sealed class DefaultModuleBuilderProvider : IModuleBuilderProvider
 {
-    public static readonly IModuleBuilderProvider Instance;
+    public static readonly DefaultModuleBuilderProvider Instance;
 }
 ```
 
@@ -53,18 +54,18 @@ public sealed class DefaultModuleBuilderProvider : IModuleBuilderProvider
 
 ### CollectibleModuleBuilderProvider
 
-Emits state machine types into a collectible `AssemblyLoadContext`. Types can be unloaded when all
-references are released, allowing memory to be reclaimed.
+Emits state machine types into a collectible assembly of its own. The runtime unloads it after nothing refers to the
+provider, its types, or a delegate or object made from them. Keep the provider for as long as you use the delegates.
 
 ```csharp
 public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider
 {
-    public static readonly IModuleBuilderProvider Instance;
+    public CollectibleModuleBuilderProvider();
 }
 ```
 
 - **Assembly lifetime:** until all references are released
-- **Unloadable:** yes (via `AssemblyLoadContext`)
+- **Unloadable:** yes (`AssemblyBuilderAccess.RunAndCollect`)
 - **Thread-safe:** yes
 - **Suitable for:** scenarios with many short-lived lambdas, plugin systems, test isolation
 
@@ -76,7 +77,7 @@ public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider
 
 ```csharp
 // DefaultModuleBuilderProvider is used automatically -- no configuration needed
-var asyncBlock = BlockAsync( Await( someTask ) );
+var asyncBlock = BlockAsync( Await( Constant( Task.FromResult( 42 ) ) ) );
 ```
 
 ### Collectible Assembly
@@ -84,21 +85,19 @@ var asyncBlock = BlockAsync( Await( someTask ) );
 ```csharp
 var options = new ExpressionRuntimeOptions
 {
-    ModuleBuilderProvider = CollectibleModuleBuilderProvider.Instance
+    ModuleBuilderProvider = new CollectibleModuleBuilderProvider()
 };
 
 var asyncBlock = BlockAsync(
-    [result],
-    Assign( result, Await( someTask ) ),
-    result,
+    new Expression[] { Await( Constant( Task.FromResult( 42 ) ) ) },
     options
 );
 ```
 
 ### Custom Provider
 
-Implement `IModuleBuilderProvider` to emit types into a specific assembly or to integrate with a
-custom `AssemblyLoadContext`:
+Implement `IModuleBuilderProvider` to emit types into a specific assembly such as one that
+you created with other types:
 
 ```csharp
 public class MyModuleBuilderProvider : IModuleBuilderProvider
@@ -115,6 +114,7 @@ public class MyModuleBuilderProvider : IModuleBuilderProvider
 ```
 
 ```csharp
+// myAssemblyBuilder is your own AssemblyBuilder
 var options = new ExpressionRuntimeOptions
 {
     ModuleBuilderProvider = new MyModuleBuilderProvider( myAssemblyBuilder )
@@ -126,8 +126,8 @@ var options = new ExpressionRuntimeOptions
 ## Notes
 
 - Each call to `GetModuleBuilder` may return the same or a new `ModuleBuilder` depending on the
-  implementation. The default implementations return the same module for all calls.
-- In test projects, use `CollectibleModuleBuilderProvider` when generating many lambda compilations
-  to avoid `OutOfMemoryException` from accumulated dynamic types.
+  implementation. The built-in providers return one module for each `ModuleKind`.
+- An application that compiles expressions in response to input keeps adding types to the default assembly. Use a
+  `CollectibleModuleBuilderProvider` there, so that the memory can be reclaimed.
 - `ModuleKind` is passed to the provider to allow routing `Async` and `Enumerable` state machines
   to different modules if needed.

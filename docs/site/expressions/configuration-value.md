@@ -3,6 +3,7 @@ layout: default
 title: Configuration Value
 parent: Expressions
 nav_order: 12
+description: "Read a typed value from IConfiguration inside a .NET expression tree."
 ---
 
 # Configuration Value
@@ -88,7 +89,9 @@ var expr = Block(
 - `ConfigurationExpression` implements `IDependencyInjectionExpression`. The `Compile(serviceProvider)`
   extension resolves `IConfiguration` from the container and sets it on every `ConfigurationExpression`
   in the tree.
-- If no configuration is available and the key is missing, the value defaults to the type's default
-  (`null` for reference types, `0` for numeric types).
+- The value is read each time the delegate runs, so it follows a configuration that reloads.
+- If the key is missing, the value is the default of the type: `null` for reference types, `0` for numeric types.
+- Without an `IConfiguration`, compiling throws `InvalidOperationException`.
+- A tree keeps the first configuration that it gets.
 - See [Inject](inject.md) for service resolution.
 - See [Dependency Injection](../configuration/dependency-injection.md) for the full DI pattern.

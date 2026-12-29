@@ -3,6 +3,7 @@ layout: default
 title: String Format
 parent: Expressions
 nav_order: 10
+description: "Call string.Format in a .NET expression tree, with an optional format provider."
 ---
 
 # String Format
@@ -75,7 +76,7 @@ var formatExpr = StringFormat(
     Constant( "{0:C}" ),
     [price]
 );
-// produces "GBP9.99"
+// "£9.99"
 ```
 
 ---
@@ -90,5 +91,5 @@ var formatExpr = StringFormat(
 
 - The `format` expression must produce a `string` value.
 - Arguments are boxed to `object[]` internally, matching the `string.Format` signature.
-- For simple concatenation, prefer `Expression.Add` on strings for better performance.
+- To join two strings without a format, call `string.Concat`. `Expression.Add` has no operator for strings.
 - For interpolated string patterns, `StringFormat` is the idiomatic approach in expression trees.

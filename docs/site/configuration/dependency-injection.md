@@ -3,14 +3,15 @@ layout: default
 title: Dependency Injection
 parent: Configuration
 nav_order: 3
+description: "Compile an expression tree with an IServiceProvider, and inject the expression compiler itself."
 ---
 
 # Dependency Injection
 
 `Hyperbee.Expressions` supports dependency injection through two mechanisms:
 
-1. **Expression-level injection** -- `InjectExpression` and `ConfigurationExpression` resolve services
-   at compile time by walking the expression tree and setting an `IServiceProvider`.
+1. **Expression-level injection** -- `InjectExpression` and `ConfigurationExpression` get an `IServiceProvider`
+   when the tree is compiled, and use it when the delegate runs.
 
 2. **Compiler-level injection** -- `IExpressionCompiler` is a DI-friendly interface for injectable
    compilation, with built-in implementations for the System compiler and HEC.
@@ -19,8 +20,8 @@ nav_order: 3
 
 ## Compiling with a Service Provider
 
-The `Compile(serviceProvider)` extension method walks an expression tree, resolves all
-`IDependencyInjectionExpression` nodes against the provider, and compiles the result.
+The `Compile(serviceProvider)` extension method walks an expression tree, gives the provider to all
+`IDependencyInjectionExpression` nodes, and compiles the result with the System compiler.
 
 ```csharp
 // Extension methods on LambdaExpression
@@ -54,7 +55,7 @@ var expr = Block(
 
 var lambda = Lambda<Action>( expr );
 
-// Compile: Inject and ConfigurationValue nodes are resolved from the container
+// Compile: Inject and ConfigurationValue nodes get the container
 var fn = lambda.Compile( serviceProvider );
 fn();
 ```
@@ -86,6 +87,8 @@ public interface IExpressionCompiler
 ### Registering in DI
 
 ```csharp
+using Hyperbee.Expressions.Compiler;
+
 // Use the System compiler (default)
 services.AddSingleton<IExpressionCompiler>( SystemExpressionCompiler.Instance );
 
@@ -136,8 +139,11 @@ participate in the same resolution pattern.
 - One tree can be compiled with different providers, also at the same time. `Compile(serviceProvider)` does
   not change the tree, and each delegate keeps the provider that it was compiled with. A provider or
   configuration given when the tree is built, as in `Inject<T>( provider )`, is always the one used.
-- Service resolution happens at compile time (when `Compile(serviceProvider)` is called), not at
-  runtime when the delegate is invoked. The resolved services are captured as closures.
+- A service is resolved, and a configuration value is read, each time the delegate runs.
+- The provider reaches an expression inside a custom expression only if the `VisitChildren` of the custom one
+  returns a new expression for changed children.
+- `Compile(serviceProvider)` uses the System compiler. For another compiler, pass the provider when you build the
+  tree, as in `Inject<T>( serviceProvider )`.
 - `SystemExpressionCompiler.Instance` and `HyperbeeExpressionCompiler.Instance` are singletons --
   safe to register as `Singleton` in the container.
 - See [Inject](../expressions/inject.md) for `InjectExpression` factory methods.

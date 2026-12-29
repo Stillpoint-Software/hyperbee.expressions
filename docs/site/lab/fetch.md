@@ -3,12 +3,13 @@ layout: default
 title: Fetch
 parent: Lab
 nav_order: 1
+description: "Send an HTTP request from a .NET expression tree with Fetch and IHttpClientFactory."
 ---
 
 # Fetch
 
 `FetchExpression` performs an HTTP request via `IHttpClientFactory` within an expression tree.
-It resolves `IHttpClientFactory` from the service provider at compile time and produces a
+It gets `IHttpClientFactory` from the service provider that you compile with, and produces a
 `Task<HttpResponseMessage>`.
 
 ---
@@ -21,26 +22,24 @@ using static Hyperbee.Expressions.Lab.ExpressionExtensions;
 
 ```csharp
 FetchExpression Fetch(
-    Expression url,
-    Expression? method = null,
-    Expression? headers = null,
-    Expression? content = null )
+    Expression clientName,
+    Expression url )
 
 FetchExpression Fetch(
     Expression clientName,
     Expression url,
-    Expression? method = null,
-    Expression? headers = null,
-    Expression? content = null )
+    Expression method,
+    Expression content = null,
+    Expression headers = null )
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `clientName` | `Expression` (string) | Named HTTP client (from `IHttpClientFactory`) |
+| `clientName` | `Expression` (string) | Name of the client in `IHttpClientFactory`. Use `""` for the default client |
 | `url` | `Expression` (string) | Request URL |
-| `method` | `Expression?` (string) | HTTP method -- `"GET"`, `"POST"`, etc. Default: `"GET"` |
-| `headers` | `Expression?` (`IDictionary<string,string>`) | Additional request headers |
-| `content` | `Expression?` (`HttpContent`) | Request body content |
+| `method` | `Expression` (`HttpMethod`) | The HTTP method. Without it, the request is a `GET` |
+| `content` | `Expression` (`HttpContent`) | Request body content |
+| `headers` | `Expression` (`Dictionary<string, string>`) | Additional request headers |
 
 ---
 
@@ -50,6 +49,7 @@ FetchExpression Fetch(
 
 ```csharp
 using static System.Linq.Expressions.Expression;
+using static Hyperbee.Expressions.ExpressionExtensions;
 using static Hyperbee.Expressions.Lab.ExpressionExtensions;
 
 var response = Variable( typeof(HttpResponseMessage), "response" );
@@ -58,11 +58,12 @@ var asyncBlock = BlockAsync(
     [response],
     Assign(
         response,
-        Await( Fetch( Constant( "https://api.example.com/data" ) ) )
+        Await( Fetch( Constant( "" ), Constant( "https://api.example.com/data" ) ) )
     ),
     response
 );
 
+// serviceProvider comes from a container with services.AddHttpClient()
 var lambda = Lambda<Func<Task<HttpResponseMessage>>>( asyncBlock );
 var fn = lambda.Compile( serviceProvider );
 var result = await fn();
@@ -71,11 +72,9 @@ var result = await fn();
 ### Read Response as JSON
 
 ```csharp
-using static Hyperbee.Expressions.Lab.FetchExpressionExtensions;
+var fetch = Fetch( Constant( "" ), Constant( "https://api.example.com/user/1" ) );
 
-var fetch = Fetch( Constant( "https://api.example.com/user/1" ) );
-
-// ReadJson<T> chains the deserialization onto the fetch
+// ReadJson chains the deserialization onto the fetch
 var user = Variable( typeof(User), "user" );
 
 var asyncBlock = BlockAsync(
@@ -89,8 +88,9 @@ var asyncBlock = BlockAsync(
 
 ```csharp
 var fetch = Fetch(
+    clientName: Constant( "" ),
     url: Constant( "https://api.example.com/data" ),
-    method: Constant( "POST" ),
+    method: Constant( HttpMethod.Post ),
     content: Constant( new StringContent( """{"key":"value"}""", Encoding.UTF8, "application/json" ) )
 );
 ```
@@ -107,9 +107,10 @@ var fetch = Fetch(
 
 ---
 
-## FetchExpressionExtensions
+## Read the Response
 
-`FetchExpressionExtensions` provides helper methods to chain response reading:
+These methods are in `ExpressionExtensions` too. Each takes the `Fetch` or a response, and returns a task, so wrap it
+in `Await`:
 
 | Method | Returns | Description |
 |--------|---------|-------------|
@@ -122,7 +123,6 @@ var fetch = Fetch(
 
 ## Notes
 
-- `FetchExpression` implements `IDependencyInjectionExpression`. `IHttpClientFactory` is resolved
-  from the service provider when `Compile(serviceProvider)` is called.
-- If no named client is specified, the default `HttpClient` is used.
+- `FetchExpression` implements `IDependencyInjectionExpression`. `Compile(serviceProvider)`
+  gives it the provider, and `IHttpClientFactory` is resolved each time the delegate runs.
 - `FetchExpression.Type` is `typeof(Task<HttpResponseMessage>)` -- wrap in `Await` inside an async block.
