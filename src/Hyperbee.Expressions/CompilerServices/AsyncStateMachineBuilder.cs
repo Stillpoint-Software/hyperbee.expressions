@@ -399,6 +399,7 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
             TryCatch(
                 Block(
                     typeof( void ),
+                    context.LoweringInfo.Locals,
                     CreateBody(
                         context,
                         Assign( stateField, Constant( -2 ) ),

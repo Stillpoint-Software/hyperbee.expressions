@@ -46,6 +46,7 @@ internal class AsyncLoweringVisitor : BaseLoweringVisitor<AsyncLoweringInfo>
             Scopes = States.Scopes,
             HasFinalResultVariable = _hasFinalResultVariable,
             AwaitCount = _awaitCount,
+            Locals = SpanFlow.GetLocals( scopedVariables, States.Scopes ),
             ScopedVariables = scopedVariables
         };
 

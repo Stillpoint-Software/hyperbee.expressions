@@ -33,6 +33,7 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         return new EnumerableLoweringInfo
         {
             Scopes = States.Scopes,
+            Locals = SpanFlow.GetLocals( scopedVariables, States.Scopes ),
             ScopedVariables = scopedVariables,
             Variables = localVariables
         };

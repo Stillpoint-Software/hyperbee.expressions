@@ -239,7 +239,7 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
                                 Return( exitLabel, Constant( false ), typeof( bool ) )
                             )
                         ),
-                        Block( CreateBody(
+                        Block( context.LoweringInfo.Locals, CreateBody(
                             context,
                             Assign( stateField, Constant( Transition.FinishedState ) ),
                             Assign( success, Constant( true ) ),

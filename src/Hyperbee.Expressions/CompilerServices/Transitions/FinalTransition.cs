@@ -32,7 +32,7 @@ internal class FinalTransition : Transition
         {
             var lastExpression = expressions[^1];
 
-            if ( variable.Type.IsAssignableFrom( lastExpression.Type ) )
+            if ( CanHold( variable.Type, lastExpression.Type ) )
             {
                 expressions[^1] = Assign( variable, EnsureConvert( lastExpression, variable.Type ) );
             }
