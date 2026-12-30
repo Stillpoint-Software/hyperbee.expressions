@@ -501,6 +501,48 @@ public class ForEachExpressionTests
         source.AssertDisposedOnce();
     }
 
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldConvert_AnArrayThatDotNetTakesForOneOfTheElementType( CompilerType compiler )
+    {
+        // .NET says that a uint[] is an IEnumerable<int>, but its items don't unbox to an int
+
+        var sum = Variable( typeof( int ), "sum" );
+        var item = Variable( typeof( int ), "item" );
+
+        var lambda = Lambda<Func<int>>( Block( [sum],
+            ForEach( Constant( new uint[] { 1, 2, 3 } ), item, AddAssign( sum, item ) ),
+            sum ) );
+
+        Assert.AreEqual( 6, lambda.Compile( compiler )() );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldRunAFilteredCatch_WhenACallInItsBodyThrows( CompilerType compiler )
+    {
+        // The interpreter skips the filter when its stack is full, and what the call left on it takes room.
+        // The stack is as large as the deepest expression needs, so a smaller loop can bring this back.
+
+        foreach ( var source in new object[] { new[] { "1", "x", "3" }, new List<string> { "1", "x", "3" } } )
+        {
+            var sum = Variable( typeof( int ), "sum" );
+            var text = Variable( typeof( string ), "text" );
+
+            var parse = AddAssign( sum, Call( typeof( int ).GetMethod( "Parse", [typeof( string )] )!, text ) );
+            var handler = Catch( typeof( FormatException ), AddAssign( sum, Constant( 100 ) ), GreaterThan( sum, Constant( 0 ) ) );
+
+            var lambda = Lambda<Func<int>>( Block( [sum], ForEach( Constant( source ), text, TryCatch( parse, handler ) ), sum ) );
+
+            Assert.AreEqual( 104, lambda.Compile( compiler )() );
+        }
+    }
+
     private sealed class Source : IEnumerable<int>
     {
         public int Opened { get; private set; }

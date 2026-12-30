@@ -84,6 +84,7 @@ public class ForEachExpression : Expression
     private BlockExpression CreateLoop()
     {
         var enumerator = Variable( typeof( IEnumerator ), "enumerator" );
+        var disposable = Variable( typeof( IDisposable ), "disposable" );
 
         // The element is declared inside the loop, so that each pass has a variable of its own,
         // as in C#. A lambda made in one pass keeps the element of that pass.
@@ -102,23 +103,19 @@ public class ForEachExpression : Expression
             ContinueLabel
         );
 
-        var start = Assign( enumerator, Call( Collection, GetEnumeratorMethod ) );
-
-        // The enumerator of an array has nothing to dispose
-
-        if ( Collection.Type.IsArray )
-            return Block( [enumerator], start, loop );
-
         // IEnumerator is not disposable itself, but the enumerator behind it can be.
         // Disposing it is what runs the cleanup code of an iterator left early.
-        var dispose = IfThen(
-            TypeIs( enumerator, typeof( IDisposable ) ),
-            Call( TypeAs( enumerator, typeof( IDisposable ) ), DisposeMethod! )
+        var dispose = Block(
+            Assign( disposable, TypeAs( enumerator, typeof( IDisposable ) ) ),
+            IfThen(
+                NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
+                Call( disposable, DisposeMethod! )
+            )
         );
 
         return Block(
-            [enumerator],
-            start,
+            [enumerator, disposable],
+            Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
             TryFinally( loop, dispose )
         );
     }
@@ -130,9 +127,11 @@ public class ForEachExpression : Expression
     {
         var elementType = Element.Type;
 
-        // Most often the collection has items of the element type, which is quick to ask
+        // Most often the collection has items of the element type, which is quick to ask. An array needs
+        // the long way, because .NET says that a uint[] is an IEnumerable<int>.
 
-        if ( !elementType.IsByRefLike && typeof( IEnumerable<> ).MakeGenericType( elementType ).IsAssignableFrom( Collection.Type ) )
+        if ( !Collection.Type.IsArray && !elementType.IsByRefLike
+            && typeof( IEnumerable<> ).MakeGenericType( elementType ).IsAssignableFrom( Collection.Type ) )
             return Convert( item, elementType );
 
         var itemTypes = Collection.Type.GetInterfaces()
