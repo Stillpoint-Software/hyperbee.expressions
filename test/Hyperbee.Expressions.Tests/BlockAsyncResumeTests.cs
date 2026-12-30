@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using Hyperbee.Expressions.Tests.TestSupport;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
@@ -46,6 +47,49 @@ public class BlockAsyncResumeTests
 
         Assert.AreEqual( "123", await task.WaitAsync( TimeSpan.FromSeconds( 5 ) ) );
     }
+
+    [TestMethod]
+    [Timeout( 30000 )]
+    [DynamicData( nameof( Awaitables ) )]
+    public void AsyncBlock_ShouldWait_UntilWhatItAwaitsIsComplete( string kind, bool hasResult, CompilerType compiler )
+    {
+        var source = new TaskCompletionSource<int>();
+        var after = new List<int>();
+
+        Expression awaited = kind switch
+        {
+            "Task" => Constant( (Task) source.Task, typeof( Task ) ),
+            "Task<T>" => Constant( source.Task, typeof( Task<int> ) ),
+            "ValueTask" => Constant( new ValueTask( source.Task ) ),
+            _ => Constant( new ValueTask<int>( source.Task ) )
+        };
+
+        var recordThread = Call( Constant( after ), "Add", null, Property( null, typeof( Environment ), nameof( Environment.CurrentManagedThreadId ) ) );
+
+        var block = hasResult
+            ? BlockAsync( Await( awaited ), recordThread, Constant( 7 ) )
+            : BlockAsync( Block( typeof( void ), Await( awaited ) ), recordThread, Constant( 7 ) );
+
+        var task = Lambda<Func<Task<int>>>( block ).Compile( compiler )();
+
+        Assert.IsFalse( task.IsCompleted );
+        Assert.AreEqual( 0, after.Count );
+
+        // The block continues on the thread that completes the task, not on the one that started it
+
+        var completer = new Thread( () => source.SetResult( 1 ) );
+        completer.Start();
+        completer.Join();
+
+        Assert.IsTrue( task.Wait( TimeSpan.FromSeconds( 5 ) ) );
+        Assert.AreEqual( 7, task.Result );
+        Assert.AreEqual( completer.ManagedThreadId, after.Single() );
+    }
+
+    public static IEnumerable<object[]> Awaitables =>
+        from kind in new[] { "Task", "Task<T>", "ValueTask", "ValueTask<T>" }
+        from compiler in Enum.GetValues<CompilerType>()
+        select new object[] { kind, kind.EndsWith( "<T>" ), compiler };
 
     public sealed class Step( int value, Queue<Action> later ) : ICriticalNotifyCompletion
     {

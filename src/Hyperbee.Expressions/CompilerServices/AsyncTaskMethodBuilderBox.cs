@@ -8,6 +8,10 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// </summary>
 /// <remarks>
 /// <para>
+/// New state machines keep their builder in <see cref="AsyncStateMachineBase{TResult}"/> instead. This
+/// stays for the ones that earlier versions saved to a file.
+/// </para>
+/// <para>
 /// The async state machine type is built at runtime via <see cref="System.Reflection.Emit.TypeBuilder"/>.
 /// Its <c>__builder&lt;&gt;</c> field is accessed and mutated through expression trees
 /// (e.g. <see cref="System.Linq.Expressions.Expression.Call(System.Linq.Expressions.Expression,System.Reflection.MethodInfo,System.Linq.Expressions.Expression[])"/>).

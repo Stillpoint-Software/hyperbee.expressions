@@ -30,17 +30,30 @@ namespace Hyperbee.Expressions.CompilerServices.Lowering;
 internal sealed class OperandRewriter : DeepVisitor
 {
     private readonly SuspensionMatcher _matcher;
+    private readonly Expression[] _expressions;
 
-    private OperandRewriter( Func<Expression, bool> isLowered ) => _matcher = new SuspensionMatcher( isLowered );
+    // The variables that the block and the blocks around the visitor declare, and those that something
+    // like a lambda keeps
+
+    private readonly HashSet<ParameterExpression> _declared;
+    private HashSet<ParameterExpression> _kept;
+
+    private OperandRewriter( ParameterExpression[] variables, Expression[] expressions, ExpressionMatcher lowered )
+    {
+        _matcher = new SuspensionMatcher( lowered );
+        _expressions = expressions;
+        _declared = [.. variables];
+    }
 
     /// <summary>
     /// Rewrites the expressions of a block.
     /// </summary>
+    /// <param name="variables">The variables that the block declares.</param>
     /// <param name="expressions">The block's expressions, with every extension that is lowered reduced.</param>
-    /// <param name="isLowered">Matches the expressions that cause what contains them to be lowered.</param>
-    public static Expression[] Rewrite( Expression[] expressions, Func<Expression, bool> isLowered )
+    /// <param name="lowered">Matches the expressions that cause what contains them to be lowered.</param>
+    public static Expression[] Rewrite( ParameterExpression[] variables, Expression[] expressions, ExpressionMatcher lowered )
     {
-        var rewriter = new OperandRewriter( isLowered );
+        var rewriter = new OperandRewriter( variables, expressions, lowered );
         return Array.ConvertAll( expressions, rewriter.Visit );
     }
 
@@ -52,6 +65,20 @@ internal sealed class OperandRewriter : DeepVisitor
     }
 
     protected override Expression VisitLambda<T>( Expression<T> node ) => node;
+
+    protected override Expression VisitBlock( BlockExpression node )
+    {
+        _declared.UnionWith( node.Variables );
+        return base.VisitBlock( node );
+    }
+
+    protected override CatchBlock VisitCatchBlock( CatchBlock node )
+    {
+        if ( node.Variable != null )
+            _declared.Add( node.Variable );
+
+        return base.VisitCatchBlock( node );
+    }
 
     protected override Expression VisitBinary( BinaryExpression node )
     {
@@ -71,6 +98,11 @@ internal sealed class OperandRewriter : DeepVisitor
             if ( node.CanReduce )
                 return Visit( node.Reduce() );
         }
+
+        // Nothing comes before the value, so there is nothing to save
+
+        if ( node is { NodeType: ExpressionType.Assign, Left: ParameterExpression } )
+            return node.Update( node.Left, node.Conversion, Visit( node.Right ) );
 
         var left = node.NodeType == ExpressionType.Assign || node.CanReduce ? Place( node.Left ) : Value( node.Left );
 
@@ -401,7 +433,10 @@ internal sealed class OperandRewriter : DeepVisitor
         // What is lowered keeps its own result, so it needs a variable only when something that
         // does need one comes after it.
 
-        var last = suspends < 1 ? -1 : Array.FindLastIndex( values, suspends - 1, value => !IsFixed( value ) && !KeepsResult( value ) );
+        var last = suspends - 1;
+
+        while ( last >= 0 && (IsFixed( values[last] ) || KeepsResult( values[last] ) || IsUnchanged( values, last, suspends )) )
+            last--;
 
         if ( last < 0 )
             return combine( values );
@@ -411,7 +446,7 @@ internal sealed class OperandRewriter : DeepVisitor
 
         for ( var index = 0; index <= last; index++ )
         {
-            if ( IsFixed( values[index] ) )
+            if ( IsFixed( values[index] ) || IsUnchanged( values, index, suspends ) )
                 continue;
 
             var saved = Variable( values[index].Type, "operand" );
@@ -429,10 +464,64 @@ internal sealed class OperandRewriter : DeepVisitor
 
     private static bool IsFixed( Expression value ) => value is ConstantExpression or DefaultExpression or LambdaExpression || value.Type.IsByRefLike;
 
+    // A variable that nothing can assign until the last value that suspends is there. That is so when
+    // only this block has it, and none of the values in between uses it, as in x + await y.
+
+    private bool IsUnchanged( Expression[] values, int index, int suspends )
+    {
+        if ( values[index] is not ParameterExpression variable || !_declared.Contains( variable ) )
+            return false;
+
+        for ( var other = index + 1; other <= suspends; other++ )
+        {
+            if ( VariableFinder.MayUse( values[other], variable ) )
+                return false;
+        }
+
+        // A lambda or another coroutine can assign it at any time
+
+        return !(_kept ??= CellRewriter.FindKeptVariables( _expressions )).Contains( variable );
+    }
+
     private bool KeepsResult( Expression value ) => (value is AwaitExpression || IsControlFlow( value )) && _matcher.HasMatch( value );
 
     private static bool IsControlFlow( Expression node ) =>
         node is BlockExpression or ConditionalExpression or LoopExpression or SwitchExpression or TryExpression;
+
+    /// <summary>
+    /// Tells if an expression uses a variable. It gives up on a large expression and says that it may, so
+    /// that operands which nest deeply are not searched again at every level.
+    /// </summary>
+    private sealed class VariableFinder( ParameterExpression variable ) : DeepVisitor
+    {
+        private const int MaxNodes = 64;
+
+        private int _count;
+        private bool _mayUse;
+
+        public static bool MayUse( Expression node, ParameterExpression variable )
+        {
+            var finder = new VariableFinder( variable );
+            finder.Visit( node );
+
+            return finder._mayUse;
+        }
+
+        public override Expression Visit( Expression node )
+        {
+            if ( _mayUse || node == null )
+                return node;
+
+            _mayUse = node == variable || ++_count > MaxNodes;
+
+            return _mayUse ? node : base.Visit( node );
+        }
+
+        protected override Expression VisitExtension( Expression node )
+        {
+            return ExtensionReducer.CanReduce( node ) ? Visit( node.Reduce() ) : base.VisitExtension( node );
+        }
+    }
 
     /// <summary>
     /// Finds the expressions that lowering moves out of the expression they are in: what suspends,
@@ -443,14 +532,19 @@ internal sealed class OperandRewriter : DeepVisitor
     /// </remarks>
     private sealed class SuspensionMatcher : ExpressionMatcher
     {
-        public SuspensionMatcher( Func<Expression, bool> isLowered )
-            : this( new ExpressionMatcher( isLowered ) )
+        private readonly ExpressionMatcher _lowered;
+
+        public SuspensionMatcher( ExpressionMatcher lowered )
+            : base( node => node is AwaitExpression or YieldExpression || IsControlFlow( node ) )
         {
+            _lowered = lowered;
         }
 
-        private SuspensionMatcher( ExpressionMatcher lowered )
-            : base( node => node is AwaitExpression or YieldExpression || IsControlFlow( node ) && lowered.HasMatch( node ) )
+        public override Expression Visit( Expression node )
         {
+            // Nothing suspends in what is not lowered, and most of a block is not
+
+            return node == null || !_lowered.HasMatch( node ) ? node : base.Visit( node );
         }
 
         protected override Expression VisitExtension( Expression node )

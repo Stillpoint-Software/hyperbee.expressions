@@ -17,20 +17,20 @@ internal sealed class SpanRewriter : DeepVisitor, ITracksDeclarations
 {
     private readonly ExpressionMatcher _matcher;
 
-    private SpanRewriter( Func<Expression, bool> isLowered ) => _matcher = new ExpressionMatcher( isLowered );
+    private SpanRewriter( ExpressionMatcher lowered ) => _matcher = lowered;
 
     /// <summary>
     /// Rewrites the expressions of a block.
     /// </summary>
     /// <param name="variables">The block's variables. The ones returned have only the spans that something suspends between the uses of.</param>
     /// <param name="expressions">The block's expressions, with every extension that is lowered reduced.</param>
-    /// <param name="isLowered">Matches the expressions that cause what contains them to be lowered.</param>
+    /// <param name="lowered">Matches the expressions that cause what contains them to be lowered.</param>
     public static (ParameterExpression[] Variables, Expression[] Expressions) Rewrite(
         ParameterExpression[] variables,
         Expression[] expressions,
-        Func<Expression, bool> isLowered )
+        ExpressionMatcher lowered )
     {
-        var rewriter = new SpanRewriter( isLowered );
+        var rewriter = new SpanRewriter( lowered );
 
         return rewriter.Narrow( variables, Array.ConvertAll( expressions, rewriter.Visit ) );
     }

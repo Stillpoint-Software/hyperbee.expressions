@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Hyperbee.Expressions.CompilerServices;
 using Hyperbee.Expressions.CompilerServices.Lowering;
 using Hyperbee.Expressions.Tests.TestSupport;
+using Hyperbee.Expressions.Visitors;
 using static System.Linq.Expressions.Expression;
 using static Hyperbee.Expressions.ExpressionExtensions;
 using static Hyperbee.Expressions.Lab.ExpressionExtensions;
@@ -102,7 +103,7 @@ public class QuotedLambdaTests
         // Both variables are declared around the block again, so y is replaced in it and x is not
 
         var scope = Block( [y], Assign( y, Constant( 1 ) ), Await( nested ) );
-        var rewritten = VariableRewriter.Rewrite( [x, y], [scope], node => node is AwaitExpression, _ => false );
+        var rewritten = VariableRewriter.Rewrite( [x, y], [scope], new ExpressionMatcher( node => node is AwaitExpression ), _ => false );
         var await = (AwaitExpression) ((BlockExpression) rewritten[0]).Expressions[1];
         var block = (AsyncBlockExpression) await.Target;
 

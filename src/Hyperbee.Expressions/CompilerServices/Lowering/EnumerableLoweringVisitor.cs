@@ -17,11 +17,14 @@ internal class EnumerableLoweringVisitor : BaseLoweringVisitor<EnumerableLowerin
         ThrowIf.Null( expressions, nameof( expressions ) );
         ThrowIf.Zero( expressions.Length, nameof( expressions ) );
 
-        var (variables, rewritten) = JumpRewriter.Rewrite( localVariables, expressions, IsLowered );
-        rewritten = VariableRewriter.Rewrite( variables, rewritten, IsLowered, IsEnclosing );
-        rewritten = OperandRewriter.Rewrite( rewritten, IsLowered );
+        // One for every pass, because each of them asks about mostly the same nodes
 
         ExpressionMatcher = new ExpressionMatcher( IsLowered );
+
+        var (variables, rewritten) = JumpRewriter.Rewrite( localVariables, expressions, ExpressionMatcher );
+        rewritten = VariableRewriter.Rewrite( variables, rewritten, ExpressionMatcher, IsEnclosing );
+        rewritten = OperandRewriter.Rewrite( variables, rewritten, ExpressionMatcher );
+
         VariableResolver = new VariableResolver( variables, scopedVariables, States );
 
         VisitExpressions( rewritten );

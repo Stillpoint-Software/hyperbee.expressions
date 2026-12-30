@@ -46,14 +46,14 @@ internal sealed class CellRewriter : DeepVisitor, ITracksDeclarations
     /// Rewrites the expressions of a block.
     /// </summary>
     /// <param name="expressions">The block's expressions, with every extension that is lowered reduced.</param>
-    /// <param name="isLowered">Matches the expressions that cause what contains them to be lowered.</param>
-    public static Expression[] Rewrite( Expression[] expressions, Func<Expression, bool> isLowered )
+    /// <param name="lowered">Matches the expressions that cause what contains them to be lowered.</param>
+    public static Expression[] Rewrite( Expression[] expressions, ExpressionMatcher lowered )
     {
         var kept = KeptVariableScanner.Find( expressions );
 
         return kept.Count == 0
             ? expressions
-            : Array.ConvertAll( expressions, new CellRewriter( new ExpressionMatcher( isLowered ), kept ).Visit );
+            : Array.ConvertAll( expressions, new CellRewriter( lowered, kept ).Visit );
     }
 
     public override Expression Visit( Expression node )
@@ -224,6 +224,8 @@ internal sealed class CellRewriter : DeepVisitor, ITracksDeclarations
     /// <summary>
     /// Finds the variables that are used by something that can outlive the block they are in.
     /// </summary>
+    public static HashSet<ParameterExpression> FindKeptVariables( Expression[] expressions ) => KeptVariableScanner.Find( expressions );
+
     private sealed class KeptVariableScanner : DeepVisitor
     {
         private readonly HashSet<ParameterExpression> _found = [];

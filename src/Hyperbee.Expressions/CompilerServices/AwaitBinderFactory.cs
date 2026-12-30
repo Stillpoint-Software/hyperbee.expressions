@@ -1,13 +1,13 @@
-﻿using System.Collections.Concurrent;
-using System.Reflection;
+﻿using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using Hyperbee.Expressions.Internal;
 
 namespace Hyperbee.Expressions.CompilerServices;
 
 internal static class AwaitBinderFactory
 {
-    private static readonly ConcurrentDictionary<Type, AwaitBinder> Cache = new();
+    private static readonly UnloadableCache<Type, AwaitBinder> Cache = new();
 
     const string GetResultName = "GetResult";
     const string GetAwaiterName = "GetAwaiter";
@@ -49,13 +49,13 @@ internal static class AwaitBinderFactory
 
     public static void Clear() => Cache.Clear();
 
-    public static AwaitBinder GetOrCreate( Type targetType ) => Cache.GetOrAdd( targetType, Create );
+    public static AwaitBinder GetOrCreate( Type targetType ) => Cache.GetOrAdd( targetType, targetType.IsCollectible, Create );
 
     public static bool TryGetOrCreate( Type targetType, out AwaitBinder awaitBinder )
     {
         try
         {
-            awaitBinder = Cache.GetOrAdd( targetType, Create );
+            awaitBinder = Cache.GetOrAdd( targetType, targetType.IsCollectible, Create );
             return true;
         }
         catch

@@ -42,6 +42,22 @@ public class BlockAsyncEvaluationTests
             return Loop( Block( t.Run( "a", 1 ), Break( done, Add( t.Run( "b", 1 ), t.Await( "c", 5 ) ) ) ), done );
         },
 
+        // A variable before an await is saved only when something can assign it in between
+
+        ["Variable_NothingAssigns"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), Add( x, t.Await( "a", 5 ) ) ) ),
+        ["Variable_OperandAssigns"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), Add( x, Add( Assign( x, Constant( 7 ) ), t.Await( "a", 5 ) ) ) ) ),
+        ["Variable_AssignedAfterTheAwait"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), Add( x, Block( t.Await( "a", 5 ), Assign( x, Constant( 7 ) ) ) ) ) ),
+        ["Variable_AssignedInAConditionalAwait"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), Add( x, Condition( t.Await( "a", true ), Assign( x, Constant( 7 ) ), Constant( 1 ) ) ) ) ),
+        ["Variable_AssignedByTheLastOperand"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), t.Join( x, t.Await( "a", 5 ), Assign( x, Constant( 7 ) ) ) ) ),
+        ["Variable_Incremented"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), t.Join( x, PreIncrementAssign( x ), t.Await( "a", 5 ) ) ) ),
+        ["Variable_PassedByReference"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), t.Join( x, Call( typeof( Interlocked ), "Increment", null, x ), t.Await( "a", 5 ) ) ) ),
+        ["Variable_AfterALongOperand"] = t => t.WithVariable( x => Block( Assign( x, Constant( 2 ) ), Add( x, Add( Enumerable.Range( 0, 80 ).Aggregate( (Expression) Assign( x, Constant( 7 ) ), ( sum, n ) => Add( sum, Constant( n ) ) ), t.Await( "a", 5 ) ) ) ) ),
+        ["Variable_AssignedByALambda"] = t => t.WithVariable( x =>
+        {
+            var assign = Variable( typeof( Func<int> ), "assign" );
+            return Block( [assign], Assign( x, Constant( 2 ) ), Assign( assign, Lambda<Func<int>>( Assign( x, Constant( 7 ) ) ) ), Add( x, Add( Invoke( assign ), t.Await( "a", 5 ) ) ) );
+        } ),
+
         // Operators that may skip their right side
 
         ["And_SkipsRight"] = t => AndAlso( t.Run( "a", false ), t.Await( "b", true ) ),

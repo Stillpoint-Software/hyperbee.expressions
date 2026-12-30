@@ -27,14 +27,21 @@ internal static class MethodInfoExtensions
 }
 
 /// <summary>
-/// Stands in for <c>Assembly.IsCollectible</c>, which every runtime that this build runs on has.
+/// Stands in for <c>Assembly.IsCollectible</c> and <c>Type.IsCollectible</c>, which every runtime that
+/// this build runs on has.
 /// </summary>
 internal static class AssemblyExtensions
 {
     private static readonly PropertyInfo Property = typeof( Assembly ).GetProperty( "IsCollectible" );
+    private static readonly PropertyInfo TypeProperty = typeof( MemberInfo ).GetProperty( "IsCollectible" );
 
     extension( Assembly assembly )
     {
         public bool IsCollectible => Property?.GetValue( assembly ) is true;
+    }
+
+    extension( Type type )
+    {
+        public bool IsCollectible => TypeProperty?.GetValue( type ) is true;
     }
 }

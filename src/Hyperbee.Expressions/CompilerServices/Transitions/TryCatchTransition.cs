@@ -9,6 +9,8 @@ internal class TryCatchTransition : Transition
     public StateNode TryNode { get; set; }
     public StateNode FinallyNode { get; set; }
 
+    // Which handler took the exception. Null when there is only a finally, which runs whatever happens.
+
     public Expression TryStateVariable { get; set; }
     public Expression ExceptionVariable { get; set; }
 
@@ -57,7 +59,7 @@ internal class TryCatchTransition : Transition
 
             return [
                 Label( StateScope.InitialLabel ),
-                Assign( TryStateVariable, Constant( 0 ) ),
+                TryStateVariable != null ? Assign( TryStateVariable, Constant( 0 ) ) : Empty(),
                 Assign( ExceptionVariable, Constant( null, ExceptionVariable.Type ) ),
                 disposeCheck,
                 TryCatch(
@@ -66,10 +68,9 @@ internal class TryCatchTransition : Transition
                         : Block( body ),
                     catches
                 ),
-                Switch( // Handle error
-                    TryStateVariable,
-                    switchCases
-                )
+                TryStateVariable != null
+                    ? Switch( TryStateVariable, switchCases ) // Handle error
+                    : Goto( FinallyNode.NodeLabel )
             ];
         }
     }
@@ -94,7 +95,7 @@ internal class TryCatchTransition : Transition
     private Expression CaptureUnhandled( ParameterExpression exception ) => Block(
         typeof( void ),
         Assign( ExceptionVariable, Call( ReflectionHelper.ExceptionDispatchInfoCapture, exception ) ),
-        Assign( TryStateVariable, Constant( CatchBlocks.Count + 1 ) ) );
+        TryStateVariable != null ? Assign( TryStateVariable, Constant( CatchBlocks.Count + 1 ) ) : Empty() );
 
     private bool CanFinallyThrowHere( StateMachineContext context )
     {

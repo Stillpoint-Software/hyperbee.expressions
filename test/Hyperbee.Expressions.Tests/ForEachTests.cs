@@ -501,6 +501,92 @@ public class ForEachExpressionTests
         source.AssertDisposedOnce();
     }
 
+    [TestMethod]
+    [DataRow( CompilerType.Fast )]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldConvert_AnArrayThatDotNetTakesForOneOfTheElementType( CompilerType compiler )
+    {
+        // .NET says that a uint[] is an IEnumerable<int>, but its items don't unbox to an int
+
+        var sum = Variable( typeof( int ), "sum" );
+        var item = Variable( typeof( int ), "item" );
+
+        var lambda = Lambda<Func<int>>( Block( [sum],
+            ForEach( Constant( new uint[] { 1, 2, 3 } ), item, AddAssign( sum, item ) ),
+            sum ) );
+
+        Assert.AreEqual( 6, lambda.Compile( compiler )() );
+    }
+
+    [TestMethod]
+    [DataRow( CompilerType.System )]
+    [DataRow( CompilerType.Hyperbee )]
+    [DataRow( CompilerType.Interpret )]
+    public void ForEachExpression_ShouldRunAFilteredCatch_WhenACallInItsBodyThrows( CompilerType compiler )
+    {
+        // The interpreter skips the filter when its stack is full, and what the call left on it takes room.
+        // The stack is as large as the deepest expression needs, so a smaller loop can bring this back.
+
+        foreach ( var source in new object[] { new[] { "1", "x", "3" }, new List<string> { "1", "x", "3" } } )
+        {
+            var sum = Variable( typeof( int ), "sum" );
+            var text = Variable( typeof( string ), "text" );
+
+            var parse = AddAssign( sum, Call( typeof( int ).GetMethod( "Parse", [typeof( string )] )!, text ) );
+            var handler = Catch( typeof( FormatException ), AddAssign( sum, Constant( 100 ) ), GreaterThan( sum, Constant( 0 ) ) );
+
+            var lambda = Lambda<Func<int>>( Block( [sum], ForEach( Constant( source ), text, TryCatch( parse, handler ) ), sum ) );
+
+            Assert.AreEqual( 104, lambda.Compile( compiler )() );
+        }
+    }
+
+    [TestMethod]
+    [DynamicData( nameof( ArraysOfAnotherType ) )]
+    public void ForEachExpression_ShouldReadAnArrayAsTheTypeItIsSeenAs( string name, CompilerType compiler )
+    {
+        // An int[] can be cast to a uint[], but its items box as int, and that doesn't unbox to a uint
+
+        if ( compiler == CompilerType.Fast && name.EndsWith( "uint[], to long" ) )
+            Assert.Inconclusive( "Suppressed: FEC 6.0.0 converts a uint to a long as if it had a sign." );
+
+        var toInt64 = typeof( Convert ).GetMethod( nameof( System.Convert.ToInt64 ), [typeof( object )] )!;
+
+        var (source, seenAs, elementType, expected) = ArrayCases[name];
+
+        var sum = Variable( typeof( long ), "sum" );
+        var item = Variable( elementType, "item" );
+
+        var lambda = Lambda<Func<long>>( Block( [sum],
+            ForEach( Constant( source, seenAs ), item, AddAssign( sum, Call( toInt64, Convert( item, typeof( object ) ) ) ) ),
+            sum ) );
+
+        Assert.AreEqual( expected, lambda.Compile( compiler )() );
+    }
+
+    private static readonly Dictionary<string, (object Source, Type SeenAs, Type ElementType, long Expected)> ArrayCases = new()
+    {
+        ["int[] as uint[]"] = (new[] { 1, -1 }, typeof( uint[] ), typeof( uint ), 1L + uint.MaxValue),
+        ["int[] as uint[], to int"] = (new[] { 1, -1 }, typeof( uint[] ), typeof( int ), 0),
+        ["int[] as uint[], to long"] = (new[] { 1, -1 }, typeof( uint[] ), typeof( long ), 1L + uint.MaxValue),
+        ["int[] as IEnumerable<uint>"] = (new[] { 1, -1 }, typeof( IEnumerable<uint> ), typeof( uint ), 1L + uint.MaxValue),
+        ["int[] as IList<uint>"] = (new[] { 1, -1 }, typeof( IList<uint> ), typeof( uint ), 1L + uint.MaxValue),
+        ["byte[] as sbyte[]"] = (new byte[] { 1, 255 }, typeof( sbyte[] ), typeof( sbyte ), 0),
+        ["DayOfWeek[] as int[]"] = (new[] { DayOfWeek.Monday, DayOfWeek.Friday }, typeof( int[] ), typeof( int ), 6),
+        ["DayOfWeek[] as uint[]"] = (new[] { DayOfWeek.Monday, DayOfWeek.Friday }, typeof( uint[] ), typeof( uint ), 6),
+        ["int[] as DayOfWeek[]"] = (new[] { 1, 5 }, typeof( DayOfWeek[] ), typeof( DayOfWeek ), 6),
+        ["int[,] as uint[,]"] = (new[,] { { 1, -1 } }, typeof( uint[,] ), typeof( uint ), 1L + uint.MaxValue),
+        ["uint[,]"] = (new uint[,] { { 1, uint.MaxValue } }, typeof( uint[,] ), typeof( uint ), 1L + uint.MaxValue),
+        ["int[,] to long"] = (new[,] { { 1, -1 } }, typeof( int[,] ), typeof( long ), 0)
+    };
+
+    public static IEnumerable<object[]> ArraysOfAnotherType =>
+        from name in ArrayCases.Keys
+        from compiler in Enum.GetValues<CompilerType>()
+        select new object[] { name, compiler };
+
     private sealed class Source : IEnumerable<int>
     {
         public int Opened { get; private set; }

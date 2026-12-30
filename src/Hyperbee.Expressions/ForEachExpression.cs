@@ -12,6 +12,9 @@ public class ForEachExpression : Expression
     private static readonly MethodInfo MoveNextMethod;
     private static readonly MethodInfo GetEnumeratorMethod;
     private static readonly MethodInfo DisposeMethod;
+    private static readonly MethodInfo GetArrayEnumeratorMethod;
+
+    private Expression _reduced;
 
     public Expression Collection { get; }
     public ParameterExpression Element { get; }
@@ -26,6 +29,7 @@ public class ForEachExpression : Expression
         MoveNextMethod = typeof( IEnumerator ).GetMethod( "MoveNext" );
         GetCurrentMethod = typeof( IEnumerator ).GetProperty( "Current" )!.GetMethod;
         DisposeMethod = typeof( IDisposable ).GetMethod( "Dispose" );
+        GetArrayEnumeratorMethod = typeof( ArrayItems ).GetMethod( nameof( ArrayItems.GetEnumerator ) );
     }
 
     internal ForEachExpression( Expression collection, ParameterExpression element, Expression body )
@@ -75,10 +79,14 @@ public class ForEachExpression : Expression
 
     public override bool CanReduce => true;
 
-    public override Expression Reduce()
+    // Kept, because a block is scanned several times, and each scan reduces the loop again
+
+    public override Expression Reduce() => _reduced ??= CreateLoop();
+
+    private BlockExpression CreateLoop()
     {
         var enumerator = Variable( typeof( IEnumerator ), "enumerator" );
-        var disposable = Variable( typeof( IDisposable ), "disposable" );
+        var itemType = FindItemType( Collection.Type, Element.Type );
 
         // The element is declared inside the loop, so that each pass has a variable of its own,
         // as in C#. A lambda made in one pass keeps the element of that pass.
@@ -88,7 +96,7 @@ public class ForEachExpression : Expression
                 Call( enumerator, MoveNextMethod! ),
                 Block(
                     [Element],
-                    Assign( Element, ConvertItem( Call( enumerator, GetCurrentMethod! ), Collection.Type, Element.Type ) ),
+                    Assign( Element, ConvertItem( Call( enumerator, GetCurrentMethod! ), itemType, Element.Type ) ),
                     Body
                 ),
                 Break( BreakLabel )
@@ -99,38 +107,77 @@ public class ForEachExpression : Expression
 
         // IEnumerator is not disposable itself, but the enumerator behind it can be.
         // Disposing it is what runs the cleanup code of an iterator left early.
-        var dispose = Block(
-            Assign( disposable, TypeAs( enumerator, typeof( IDisposable ) ) ),
-            IfThen(
-                NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
-                Call( disposable, DisposeMethod! )
-            )
+        //
+        // A type test would be shorter, but the interpreter needs the stack that comparing takes. With less,
+        // it skips a filtered catch in the body.
+
+        var disposable = TypeAs( enumerator, typeof( IDisposable ) );
+        var dispose = IfThen(
+            NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
+            Call( disposable, DisposeMethod! )
         );
 
         return Block(
-            [enumerator, disposable],
-            Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
+            [enumerator],
+            Assign( enumerator, CallGetEnumerator( Collection, itemType ) ), // Initialize the enumerator
             TryFinally( loop, dispose )
         );
     }
 
-    // An item arrives as an object, and unboxing it does not convert it. So one of another type
-    // than the element is unboxed as the type that the collection has, and then converted, as C# does.
+    // .NET lets an int[] be cast to a uint[], or to an IEnumerable<uint>, and the same for other integers
+    // and enums of one size. The items of its IEnumerator still box as int, which doesn't unbox to a uint.
+    // Those of its IEnumerator<uint> box as uint.
 
-    private static Expression ConvertItem( Expression item, Type collectionType, Type elementType )
+    private static MethodCallExpression CallGetEnumerator( Expression collection, Type itemType )
     {
+        var type = collection.Type;
+
+        if ( itemType == null || !(type.IsArray || type.IsInterface) || !IsInteger( itemType ) )
+            return Call( collection, GetEnumeratorMethod );
+
+        // An array of more dimensions has no IEnumerator<uint>
+
+        return type.IsArray && !type.IsSZArray
+            ? Call( GetArrayEnumeratorMethod.MakeGenericMethod( itemType ), collection )
+            : Call( collection, typeof( IEnumerable<> ).MakeGenericType( itemType ).GetMethod( nameof( IEnumerable.GetEnumerator ) )! );
+    }
+
+    private static bool IsInteger( Type type ) =>
+        Type.GetTypeCode( type ) is >= TypeCode.SByte and <= TypeCode.UInt64 || type == typeof( nint ) || type == typeof( nuint );
+
+    // The type that the collection says its items have, or null when it says none or more than one
+
+    private static Type FindItemType( Type collectionType, Type elementType )
+    {
+        // Most often it is the element type, which is quick to ask. An array has to be asked itself,
+        // because .NET says that a uint[] is an IEnumerable<int>.
+
+        if ( collectionType.IsArray )
+            return collectionType.GetElementType();
+
+        if ( !elementType.IsByRefLike && typeof( IEnumerable<> ).MakeGenericType( elementType ).IsAssignableFrom( collectionType ) )
+            return elementType;
+
         var itemTypes = collectionType.GetInterfaces()
             .Append( collectionType )
             .Where( type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof( IEnumerable<> ) )
             .Select( type => type.GetGenericArguments()[0] )
             .ToArray();
 
-        if ( itemTypes.Length != 1 || elementType.IsAssignableFrom( itemTypes[0] ) )
+        return itemTypes.Length == 1 ? itemTypes[0] : null;
+    }
+
+    // An item arrives as an object, and unboxing it does not convert it. So one of another type
+    // than the element is unboxed as the type that the collection has, and then converted, as C# does.
+
+    private static UnaryExpression ConvertItem( Expression item, Type itemType, Type elementType )
+    {
+        if ( itemType == null || elementType.IsAssignableFrom( itemType ) )
             return Convert( item, elementType );
 
         try
         {
-            return Convert( Convert( item, itemTypes[0] ), elementType );
+            return Convert( Convert( item, itemType ), elementType );
         }
         catch ( InvalidOperationException ) // no conversion is defined, but an item can still be of the type
         {

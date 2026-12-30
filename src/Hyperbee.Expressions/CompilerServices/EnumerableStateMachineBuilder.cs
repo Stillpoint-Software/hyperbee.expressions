@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Concurrent;
 //using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -27,18 +26,28 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
         public const string MoveNextDelegate = "__moveNextDelegate<>";
         public const string Constants = "__constants<>";
 
-        // declared by EnumerableStateMachineBase<TResult>
-        public const string State = nameof( EnumerableStateMachineBase<TResult>.__state );
-        public const string Current = nameof( EnumerableStateMachineBase<TResult>.__current );
-        public const string Disposing = nameof( EnumerableStateMachineBase<TResult>.__disposing );
+        // declared by YieldStateMachineBase<TResult>
+        public const string State = nameof( YieldStateMachineBase<TResult>.__state );
+        public const string Current = nameof( YieldStateMachineBase<TResult>.__current );
     }
 
-    private static readonly Type BaseType = typeof( EnumerableStateMachineBase<> ).MakeGenericType( typeof( TResult ) );
+    private static readonly Type BaseType = typeof( YieldStateMachineBase<> ).MakeGenericType( typeof( TResult ) );
+
+    // Looked up once per element type, because every block needs them
+
+    private static class Members
+    {
+        public static readonly FieldInfo State = BaseType.GetField( FieldName.State )!;
+        public static readonly FieldInfo Current = BaseType.GetField( FieldName.Current )!;
+        public static readonly FieldInfo Disposing = BaseType.GetField( nameof( YieldStateMachineBase.__disposing ) )!;
+        public static readonly MethodInfo Dispose = BaseType.GetMethod( nameof( YieldStateMachineBase.Dispose ) )!;
+    }
 
     protected override Type MachineBaseType => BaseType;
+    protected override ModuleKind Kind => ModuleKind.Enumerable;
 
-    public EnumerableStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName )
-        : base( moduleBuilder, typeName )
+    public EnumerableStateMachineBuilder( ModuleBuilder moduleBuilder, IModuleBuilderProvider provider, string typeName )
+        : base( moduleBuilder, provider, typeName )
     {
     }
 
@@ -98,7 +107,7 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
     {
         // Conceptually:
         //
-        // class YieldStateMachine : EnumerableStateMachineBase<TResult>
+        // class YieldStateMachine : YieldStateMachineBase<TResult>
         // {
         //     public object[] __constants<>;
         //     public override bool MoveNext() { ... }
@@ -124,11 +133,7 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
         context.ExternVariables?.DefineFields( typeBuilder );
         context.VariableFields = HoistedVariables.AsFields( hoisted );
 
-        var moveNextMethod = typeBuilder.DefineMethod(
-            "MoveNext",
-            MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            typeof( bool ),
-            Type.EmptyTypes );
+        var moveNextMethod = DefineMoveNext( typeBuilder );
 
         // The body first parameter is the instance, so it maps to IL arg 0.
 
@@ -139,8 +144,6 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
         RequireClosedBody( stateMachine, body );
 
         var constants = methodBuilder.Emit( [stateMachine], body, typeof( bool ), moveNextMethod, constantsFieldBuilder );
-
-        typeBuilder.DefineMethodOverride( moveNextMethod, baseType.GetMethod( nameof( EnumerableStateMachineBase<TResult>.MoveNext ) )! );
 
         ImplementClone( typeBuilder, baseType, context, constantsFieldBuilder );
 
@@ -208,15 +211,11 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
         // State, current and Dispose are declared by the base type, so they are real runtime
         // members even while the derived type is still open.
 
-        var baseType = BaseType;
-
         var success = Parameter( typeof( bool ), "success" );
 
-        var stateField = Field( stateMachine, baseType.GetField( FieldName.State )! );
-        var currentField = Field( stateMachine, baseType.GetField( FieldName.Current )! );
-        var disposingField = Field( stateMachine, baseType.GetField( FieldName.Disposing )! );
-
-        var disposeMethod = baseType.GetMethod( nameof( EnumerableStateMachineBase<TResult>.Dispose ) )!;
+        var stateField = Field( stateMachine, Members.State );
+        var currentField = Field( stateMachine, Members.Current );
+        var disposingField = Field( stateMachine, Members.Disposing );
 
         var exitLabel = Label( typeof( bool ), "ST_EXIT" );
 
@@ -229,18 +228,20 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
             disposingField
         );
 
+        // Finished, and the jump table would match nothing and start over. Without a finally to run,
+        // disposing ends here too.
+
+        Expression isOver = Equal( stateField, Constant( Transition.FinishedState ) );
+
+        if ( JumpTableBuilder.HasNoFinally( context.LoweringInfo.Scopes ) )
+            isOver = OrElse( isOver, disposingField );
+
         var body = Block(
                 [success],
                 // This should be a try fault, but fails with preferInterpretation (see: https://github.com/dotnet/runtime/issues/114081)
                 TryFinally(
                     Block(
-                        // Finished, and the jump table would match nothing and start over.
-                        IfThen( Equal( stateField, Constant( Transition.FinishedState ) ),
-                            Block(
-                                Assign( success, Constant( true ) ),
-                                Return( exitLabel, Constant( false ), typeof( bool ) )
-                            )
-                        ),
+                        IfThen( isOver, JumpTableBuilder.Leave( (EnumerableStateMachineInfo) context.StateMachineInfo ) ),
                         Block( context.LoweringInfo.Locals, CreateBody(
                             context,
                             Assign( stateField, Constant( Transition.FinishedState ) ),
@@ -250,7 +251,7 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
                     ),
                     Block(
                         IfThen( Not( success ),
-                            Call( stateMachine, disposeMethod )
+                            Call( stateMachine, Members.Dispose )
                         )
                     )
                 ),
@@ -298,7 +299,7 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
 
         // Define: methods
 
-        ImplementMoveNext( typeBuilder, baseType, moveNextDelegateField, moveNextDelegateType );
+        ImplementMoveNext( typeBuilder, moveNextDelegateField, moveNextDelegateType );
         ImplementClone( typeBuilder, baseType, context, moveNextDelegateField );
 
         // Close the type builder
@@ -350,23 +351,23 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
 
         ilGen.Emit( OpCodes.Ldloc_0 );
         ilGen.Emit( OpCodes.Ret );
-
-        typeBuilder.DefineMethodOverride(
-            cloneMethod,
-            baseType.GetMethod( "Clone", BindingFlags.Instance | BindingFlags.NonPublic )! );
     }
+
+    // This and Clone override the methods of the base type, which have the same names and signatures.
+    // To say so again would only cost time.
+
+    private static MethodBuilder DefineMoveNext( TypeBuilder typeBuilder ) => typeBuilder.DefineMethod(
+        nameof( YieldStateMachineBase<TResult>.MoveNext ),
+        MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig,
+        typeof( bool ),
+        Type.EmptyTypes );
 
     private static void ImplementMoveNext(
         TypeBuilder typeBuilder,
-        Type baseType,
         FieldBuilder moveNextDelegateField,
         Type moveNextDelegateType )
     {
-        var moveNextMethod = typeBuilder.DefineMethod(
-            "MoveNext",
-            MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            typeof( bool ),
-            Type.EmptyTypes );
+        var moveNextMethod = DefineMoveNext( typeBuilder );
 
         var ilGen = moveNextMethod.GetILGenerator();
 
@@ -382,8 +383,6 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
 
         ilGen.Emit( OpCodes.Callvirt, TypeBuilder.GetMethod( moveNextDelegateType, moveNextInvoke ) );
         ilGen.Emit( OpCodes.Ret );
-
-        typeBuilder.DefineMethodOverride( moveNextMethod, baseType.GetMethod( nameof( EnumerableStateMachineBase<TResult>.MoveNext ) )! );
     }
 
 }
@@ -410,14 +409,14 @@ public static class YieldStateMachineBuilder
         ExternVariables externVariables,
         bool canEmitIntoType );
 
-    private static readonly ConcurrentDictionary<Type, CreateStateMachineDelegate> CreateByResultType = new();
+    private static readonly UnloadableCache<Type, CreateStateMachineDelegate> CreateByResultType = new();
 
     internal static Expression Create( Type resultType, YieldLoweringTransformer loweringTransformer, ExpressionRuntimeOptions options = null, ExternVariables externVariables = null, bool canEmitIntoType = false )
     {
         if ( resultType == typeof( void ) )
             throw new ArgumentException( "IEnumerable must have a valid result type", nameof( resultType ) );
 
-        var create = CreateByResultType.GetOrAdd( resultType, static type =>
+        var create = CreateByResultType.GetOrAdd( resultType, resultType.IsCollectible, static type =>
             BuildYieldStateMachineMethod
                 .MakeGenericMethod( type )
                 .CreateDelegate<CreateStateMachineDelegate>() );
@@ -436,7 +435,7 @@ public static class YieldStateMachineBuilder
         var moduleBuilder = ( CoroutineBuilderContext.Current as ICoroutineModuleProvider )?.Module
             ?? options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Enumerable );
 
-        var stateMachineBuilder = new EnumerableStateMachineBuilder<TResult>( moduleBuilder, typeName );
+        var stateMachineBuilder = new EnumerableStateMachineBuilder<TResult>( moduleBuilder, options.ModuleBuilderProvider, typeName );
         var stateMachineExpression = stateMachineBuilder.CreateStateMachine( loweringTransformer, __id, externVariables, canEmitIntoType );
 
         // The async builder has always reported its state machine here. This one did not,

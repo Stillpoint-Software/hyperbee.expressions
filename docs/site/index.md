@@ -28,7 +28,7 @@ Every type reduces to standard expressions, so the trees run with `Expression.Co
 [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) and the
 [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
 
-See the [comparison](comparison.html) for when to use this library and when to use something else.
+See the [comparison](comparison.html) for what this library does well, what each library can express, and how fast it runs.
 
 ---
 
