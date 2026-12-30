@@ -2,6 +2,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Hyperbee.Expressions.Internal;
 using static System.Linq.Expressions.Expression;
 using Machine = Hyperbee.Expressions.CompilerServices.AsyncStateMachineBase<object>;
 
@@ -112,30 +113,37 @@ internal class AwaitTransition : Transition
     }
 
     // Cached because this runs once per await. The awaiters of tasks have a method that also checks if
-    // they have completed, which saves the body a call.
+    // they have completed, which saves the body a call. Types that can be unloaded are not
+    // cached, because the cache would keep them loaded.
 
-    private static readonly ConcurrentDictionary<(Type Machine, Type Awaiter), (MethodInfo Method, bool ChecksCompleted)> SuspendMethods = new();
+    private static readonly ConcurrentDictionary<(Type Machine, Type Awaiter), SuspendCall> SuspendMethods = new();
 
-    private static (MethodInfo Method, bool ChecksCompleted) SuspendMethod( Type machineType, Type awaiterType ) =>
-        SuspendMethods.GetOrAdd( (machineType, awaiterType), static key =>
-        {
-            var definition = key.Awaiter.IsGenericType ? key.Awaiter.GetGenericTypeDefinition() : key.Awaiter;
+    private sealed record SuspendCall( MethodInfo Method, bool ChecksCompleted );
 
-            var name =
-                definition == typeof( ConfiguredTaskAwaitable.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTask ) :
-                definition == typeof( ConfiguredTaskAwaitable<>.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTaskResult ) :
-                definition == typeof( ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTask ) :
-                definition == typeof( ConfiguredValueTaskAwaitable<>.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTaskResult ) :
-                nameof( Machine.Suspend );
+    private static SuspendCall SuspendMethod( Type machineType, Type awaiterType ) =>
+        machineType.IsCollectible || awaiterType.IsCollectible
+            ? FindSuspendMethod( machineType, awaiterType )
+            : SuspendMethods.GetOrAdd( (machineType, awaiterType), static key => FindSuspendMethod( key.Machine, key.Awaiter ) );
 
-            var method = key.Machine.GetMethod( name )!;
-            var isCustom = name == nameof( Machine.Suspend );
+    private static SuspendCall FindSuspendMethod( Type machineType, Type awaiterType )
+    {
+        var definition = awaiterType.IsGenericType ? awaiterType.GetGenericTypeDefinition() : awaiterType;
 
-            if ( method.IsGenericMethodDefinition )
-                method = method.MakeGenericMethod( isCustom ? key.Awaiter : key.Awaiter.GetGenericArguments()[0] );
+        var name =
+            definition == typeof( ConfiguredTaskAwaitable.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTask ) :
+            definition == typeof( ConfiguredTaskAwaitable<>.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTaskResult ) :
+            definition == typeof( ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTask ) :
+            definition == typeof( ConfiguredValueTaskAwaitable<>.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTaskResult ) :
+            nameof( Machine.Suspend );
 
-            return (method, !isCustom);
-        } );
+        var method = machineType.GetMethod( name )!;
+        var isCustom = name == nameof( Machine.Suspend );
+
+        if ( method.IsGenericMethodDefinition )
+            method = method.MakeGenericMethod( isCustom ? awaiterType : awaiterType.GetGenericArguments()[0] );
+
+        return new SuspendCall( method, !isCustom );
+    }
 
     internal override void Optimize( HashSet<LabelTarget> references )
     {

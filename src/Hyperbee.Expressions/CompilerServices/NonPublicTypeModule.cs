@@ -47,7 +47,7 @@ namespace Hyperbee.Expressions.CompilerServices
         private static ModuleBuilder Create( ModuleBuilder module, HashSet<string> assemblies )
         {
             var assembly = AssemblyBuilder.DefineDynamicAssembly(
-                new AssemblyName( $"{module.Assembly.GetName().Name}.NonPublic" ),
+                new AssemblyName( StateMachineModule.UniqueName( $"{module.Assembly.GetName().Name}.NonPublic" ) ),
                 module.Assembly.IsCollectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run );
 
             foreach ( var name in assemblies )

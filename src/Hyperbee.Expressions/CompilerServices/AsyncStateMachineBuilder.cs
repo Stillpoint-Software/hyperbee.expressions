@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -41,9 +40,10 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
     }
 
     protected override Type MachineBaseType => BaseType;
+    protected override ModuleKind Kind => ModuleKind.Async;
 
     public AsyncStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName, ExpressionRuntimeOptions options )
-        : base( moduleBuilder, typeName )
+        : base( moduleBuilder, options.ModuleBuilderProvider, typeName )
     {
         _options = options;
     }
@@ -342,14 +342,14 @@ public static class AsyncStateMachineBuilder
         ExternVariables externVariables,
         bool canEmitIntoType );
 
-    private static readonly ConcurrentDictionary<Type, CreateStateMachineDelegate> CreateByResultType = new();
+    private static readonly UnloadableCache<Type, CreateStateMachineDelegate> CreateByResultType = new();
 
     internal static Expression Create( Type resultType, AsyncLoweringTransformer loweringTransformer, ExpressionRuntimeOptions options = null, ExternVariables externVariables = null, bool canEmitIntoType = false )
     {
         if ( resultType == typeof( void ) )
             resultType = typeof( IVoidResult );
 
-        var create = CreateByResultType.GetOrAdd( resultType, static type =>
+        var create = CreateByResultType.GetOrAdd( resultType, resultType.IsCollectible, static type =>
             BuildStateMachineMethod
                 .MakeGenericMethod( type )
                 .CreateDelegate<CreateStateMachineDelegate>() );

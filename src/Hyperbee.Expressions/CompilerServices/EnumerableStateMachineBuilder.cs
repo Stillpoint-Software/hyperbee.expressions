@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Concurrent;
 //using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -45,9 +44,10 @@ internal class EnumerableStateMachineBuilder<TResult> : CoroutineStateMachineBui
     }
 
     protected override Type MachineBaseType => BaseType;
+    protected override ModuleKind Kind => ModuleKind.Enumerable;
 
-    public EnumerableStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName )
-        : base( moduleBuilder, typeName )
+    public EnumerableStateMachineBuilder( ModuleBuilder moduleBuilder, IModuleBuilderProvider provider, string typeName )
+        : base( moduleBuilder, provider, typeName )
     {
     }
 
@@ -409,14 +409,14 @@ public static class YieldStateMachineBuilder
         ExternVariables externVariables,
         bool canEmitIntoType );
 
-    private static readonly ConcurrentDictionary<Type, CreateStateMachineDelegate> CreateByResultType = new();
+    private static readonly UnloadableCache<Type, CreateStateMachineDelegate> CreateByResultType = new();
 
     internal static Expression Create( Type resultType, YieldLoweringTransformer loweringTransformer, ExpressionRuntimeOptions options = null, ExternVariables externVariables = null, bool canEmitIntoType = false )
     {
         if ( resultType == typeof( void ) )
             throw new ArgumentException( "IEnumerable must have a valid result type", nameof( resultType ) );
 
-        var create = CreateByResultType.GetOrAdd( resultType, static type =>
+        var create = CreateByResultType.GetOrAdd( resultType, resultType.IsCollectible, static type =>
             BuildYieldStateMachineMethod
                 .MakeGenericMethod( type )
                 .CreateDelegate<CreateStateMachineDelegate>() );
@@ -435,7 +435,7 @@ public static class YieldStateMachineBuilder
         var moduleBuilder = ( CoroutineBuilderContext.Current as ICoroutineModuleProvider )?.Module
             ?? options.ModuleBuilderProvider.GetModuleBuilder( ModuleKind.Enumerable );
 
-        var stateMachineBuilder = new EnumerableStateMachineBuilder<TResult>( moduleBuilder, typeName );
+        var stateMachineBuilder = new EnumerableStateMachineBuilder<TResult>( moduleBuilder, options.ModuleBuilderProvider, typeName );
         var stateMachineExpression = stateMachineBuilder.CreateStateMachine( loweringTransformer, __id, externVariables, canEmitIntoType );
 
         // The async builder has always reported its state machine here. This one did not,

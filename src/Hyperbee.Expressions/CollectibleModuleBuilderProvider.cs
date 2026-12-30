@@ -29,7 +29,7 @@ namespace Hyperbee.Expressions;
 /// </code>
 /// </example>
 /// </remarks>
-public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider
+public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider, IStateMachineModules
 {
     // Distinct names keep the assemblies apart in a diagnostic dump, the way the
     // process-wide provider names its own.
@@ -40,12 +40,16 @@ public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider
     private readonly StateMachineModule _enumerableModule =
         new( "CollectibleYieldStateMachineAssembly", "CollectibleYieldStateMachineModule", AssemblyBuilderAccess.RunAndCollect );
 
-    public ModuleBuilder GetModuleBuilder( ModuleKind kind )
+    public ModuleBuilder GetModuleBuilder( ModuleKind kind ) => GetModule( kind ).Get();
+
+    StateMachineModule IStateMachineModules.GetModule( ModuleKind kind ) => GetModule( kind );
+
+    private StateMachineModule GetModule( ModuleKind kind )
     {
         return kind switch
         {
-            ModuleKind.Async => _asyncModule.Get(),
-            ModuleKind.Enumerable => _enumerableModule.Get(),
+            ModuleKind.Async => _asyncModule,
+            ModuleKind.Enumerable => _enumerableModule,
             _ => throw new ArgumentOutOfRangeException( nameof( kind ), kind, "Unknown module kind" )
         };
     }

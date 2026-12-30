@@ -30,9 +30,12 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
     protected ModuleBuilder ModuleBuilder { get; private set; }
     protected readonly string TypeName;
 
-    protected CoroutineStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName )
+    private readonly IModuleBuilderProvider _provider;
+
+    protected CoroutineStateMachineBuilder( ModuleBuilder moduleBuilder, IModuleBuilderProvider provider, string typeName )
     {
         ModuleBuilder = moduleBuilder;
+        _provider = provider;
         TypeName = typeName;
     }
 
@@ -62,12 +65,18 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
 
         // A module that is saved to a file has to hold every machine
 
-        if ( CoroutineBuilderContext.Current is not ICoroutineModuleProvider )
+        var isSaved = CoroutineBuilderContext.Current is ICoroutineModuleProvider;
+        LibraryScope scope = null;
+
+        if ( !isSaved )
         {
-            ModuleBuilder = NonPublicTypeModule.GetOrCreate(
-                ModuleBuilder,
-                MachineBaseType,
-                HoistedVariables.FieldTypes( context.LoweringInfo.ScopedVariables ) );
+            var fieldTypes = HoistedVariables.FieldTypes( context.LoweringInfo.ScopedVariables );
+
+            if ( externVariables != null )
+                fieldTypes = fieldTypes.Concat( externVariables.FieldTypes );
+
+            ModuleBuilder = LibraryModule.GetOrCreate( ModuleBuilder, _provider, Kind, MachineBaseType, fieldTypes, out scope );
+            ModuleBuilder = NonPublicTypeModule.GetOrCreate( ModuleBuilder, MachineBaseType, fieldTypes );
         }
 
         // A builder that can emit into a MethodBuilder makes MoveNext the machine's own
@@ -78,6 +87,9 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
             ? BuildWithEmittedMoveNext( id, context, methodBuilder, out var assignments )
             : BuildWithDelegateMoveNext( id, context, out assignments );
 
+        if ( !isSaved )
+            LibraryScope.SetMachine( stateMachineType, scope );
+
         return BuildStartExpression( id, context, stateMachineType, assignments );
     }
 
@@ -85,6 +97,11 @@ internal abstract class CoroutineStateMachineBuilder<TResult>
     /// The type that the state machine derives from.
     /// </summary>
     protected abstract Type MachineBaseType { get; }
+
+    /// <summary>
+    /// The kind of module that the state machine goes into.
+    /// </summary>
+    protected abstract ModuleKind Kind { get; }
 
     /// <summary>
     /// Defines the state machine type with MoveNext emitted into it, and closes the type.
