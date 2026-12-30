@@ -96,6 +96,8 @@ internal sealed class ExternVariables
         variable.Type.IsGenericType && variable.Type.GetGenericTypeDefinition() == typeof( StrongBox<> )
         || variable.Type is TypeBuilder && CoroutineBuilderContext.Current is ICoroutineModuleProvider;
 
+    public IEnumerable<Type> FieldTypes => _variables.Select( FieldType );
+
     public void DefineFields( TypeBuilder typeBuilder )
     {
         _fields = new FieldBuilder[_variables.Length];

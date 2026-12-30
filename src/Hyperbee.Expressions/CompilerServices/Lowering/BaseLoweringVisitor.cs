@@ -323,7 +323,7 @@ internal abstract class BaseLoweringVisitor<TInfo> : DeepVisitor
         var groupJoinState = joinState;
 
         var resultVariable = VariableResolver.GetResultVariable( node, sourceState.StateId );
-        var tryStateVariable = VariableResolver.GetTryVariable( sourceState.StateId );
+        var tryStateVariable = node.Handlers.Count > 0 ? VariableResolver.GetTryVariable( sourceState.StateId ) : null;
         var exceptionVariable = VariableResolver.GetExceptionVariable( sourceState.StateId );
 
         // if there is a finally block then that is the join for a try/catch.

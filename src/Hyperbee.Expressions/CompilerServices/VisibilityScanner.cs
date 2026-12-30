@@ -4,7 +4,8 @@ using System.Reflection;
 namespace Hyperbee.Expressions.CompilerServices;
 
 /// <summary>
-/// Reports whether an expression references anything that is not publicly visible.
+/// Reports whether an expression references anything that is not publicly visible, or a library that
+/// a shared module can't refer to.
 /// </summary>
 /// <remarks>
 /// An expression tree may name members that source could not: a <c>DynamicMethod</c> is
@@ -16,6 +17,11 @@ namespace Hyperbee.Expressions.CompilerServices;
 internal sealed class VisibilityScanner : DeepVisitor
 {
     private bool _found;
+
+    // The last types that passed, because a type is often followed by itself
+
+    private Type _usable;
+    private Type _usableBefore;
 
     public static bool HasNonPublicReferences( IReadOnlyList<Expression> expressions )
     {
@@ -34,7 +40,7 @@ internal sealed class VisibilityScanner : DeepVisitor
         if ( _found || node == null )
             return node;
 
-        if ( node != null && !IsVisible( node.Type ) )
+        if ( node != null && !CanUse( node.Type ) )
         {
             _found = true;
             return node;
@@ -181,7 +187,7 @@ internal sealed class VisibilityScanner : DeepVisitor
 
     private void Check( Type type )
     {
-        if ( !IsVisible( type ) )
+        if ( !CanUse( type ) )
             _found = true;
     }
 
@@ -192,16 +198,16 @@ internal sealed class VisibilityScanner : DeepVisitor
 
         _found = member switch
         {
-            MethodInfo method => !method.IsPublic || !IsVisible( method.DeclaringType )
+            MethodInfo method => !method.IsPublic || !CanUse( method.DeclaringType )
                 || HasNonPublicGenericArgument( method ),
-            ConstructorInfo constructor => !constructor.IsPublic || !IsVisible( constructor.DeclaringType ),
-            FieldInfo field => !field.IsPublic || !IsVisible( field.DeclaringType ),
-            PropertyInfo property => property.GetMethod is { IsPublic: false } || !IsVisible( property.DeclaringType ),
-            _ => !IsVisible( member.DeclaringType )
+            ConstructorInfo constructor => !constructor.IsPublic || !CanUse( constructor.DeclaringType ),
+            FieldInfo field => !field.IsPublic || !CanUse( field.DeclaringType ),
+            PropertyInfo property => property.GetMethod is { IsPublic: false } || !CanUse( property.DeclaringType ),
+            _ => !CanUse( member.DeclaringType )
         };
     }
 
-    private static bool HasNonPublicGenericArgument( MethodInfo method )
+    private bool HasNonPublicGenericArgument( MethodInfo method )
     {
         // Asking a non-generic method for its arguments is the common case, and it answers
         // without allocating.
@@ -213,11 +219,28 @@ internal sealed class VisibilityScanner : DeepVisitor
 
         for ( var index = 0; index < arguments.Length; index++ )
         {
-            if ( !IsVisible( arguments[index] ) )
+            if ( !CanUse( arguments[index] ) )
                 return true;
         }
 
         return false;
+    }
+
+    // A body in a machine's module finds a library by name, and one in another load context can have
+    // the name of one that the module already uses
+
+    private bool CanUse( Type type )
+    {
+        if ( type == null || ReferenceEquals( type, _usable ) || ReferenceEquals( type, _usableBefore ) )
+            return true;
+
+        if ( !IsVisible( type ) || LibraryScope.IsNeededFor( type ) )
+            return false;
+
+        _usableBefore = _usable;
+        _usable = type;
+
+        return true;
     }
 
     internal static bool IsVisible( Type type )

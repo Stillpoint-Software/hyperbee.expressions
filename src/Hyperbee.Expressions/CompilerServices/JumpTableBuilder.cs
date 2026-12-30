@@ -98,6 +98,13 @@ internal static class JumpTableBuilder
     }
 
     /// <summary>
+    /// Tells if an enumerable has no finally that a yield can be in, so that there is nothing to run
+    /// when it is disposed.
+    /// </summary>
+    public static bool HasNoFinally( IReadOnlyList<StateContext.Scope> scopes ) =>
+        scopes.Count == 1 && scopes[0].JumpCases.All( jumpCase => !jumpCase.IsInFinally && jumpCase.PendingFinally == null );
+
+    /// <summary>
     /// Ends a call to MoveNext that disposes an enumerable.
     /// </summary>
     public static Expression Leave( EnumerableStateMachineInfo info ) => Block(

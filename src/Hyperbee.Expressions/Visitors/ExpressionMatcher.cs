@@ -14,6 +14,11 @@ internal class ExpressionMatcher : DeepVisitor
         _matchPredicate = matchPredicate ?? throw new ArgumentNullException( nameof( matchPredicate ) );
     }
 
+    /// <summary>
+    /// Tells if the expression itself matches, whatever is in it.
+    /// </summary>
+    public bool IsMatch( Expression expression ) => _matchPredicate( expression );
+
     public int MatchCount( Expression expression )
     {
         if ( expression == null )
@@ -48,6 +53,16 @@ internal class ExpressionMatcher : DeepVisitor
     {
         if ( node == null )
             return null;
+
+        // Nothing is in these, and asking again costs less than keeping the answer
+
+        if ( node is ParameterExpression or ConstantExpression or DefaultExpression )
+        {
+            if ( _matchPredicate( node ) )
+                _counter++;
+
+            return node;
+        }
 
         if ( _countDictionary.TryGetValue( node, out var dependencyCount ) )
         {

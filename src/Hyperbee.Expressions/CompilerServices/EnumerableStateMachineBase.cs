@@ -10,6 +10,10 @@ namespace Hyperbee.Expressions.CompilerServices;
 /// </summary>
 /// <remarks>
 /// <para>
+/// Only for assemblies that an earlier version saved to a file, which refer to these members. New state
+/// machines derive from <see cref="YieldStateMachineBase{TResult}"/>.
+/// </para>
+/// <para>
 /// This was emitted per state machine: two GetEnumerator overloads, two Current accessors,
 /// Reset and Dispose -- six methods of hand-written IL for a type that differs from the next
 /// one only in its fields. Defining the type was about half the cost of compiling a

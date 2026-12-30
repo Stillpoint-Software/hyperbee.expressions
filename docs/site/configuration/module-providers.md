@@ -50,7 +50,7 @@ the provider's assembly is. All other state machines go where the provider says.
 
 ### DefaultModuleBuilderProvider
 
-Emits state machine types into a long-lived, non-collectible dynamic assembly. This is the default.
+Emits state machine types into long-lived, non-collectible dynamic assemblies. This is the default.
 
 ```csharp
 public sealed class DefaultModuleBuilderProvider : IModuleBuilderProvider
@@ -66,8 +66,8 @@ public sealed class DefaultModuleBuilderProvider : IModuleBuilderProvider
 
 ### CollectibleModuleBuilderProvider
 
-Emits state machine types into a collectible assembly of its own. The runtime unloads it after nothing refers to the
-provider, its types, or a delegate or object made from them. Keep the provider for as long as you use the delegates.
+Emits state machine types into collectible assemblies of its own. The runtime unloads each after nothing refers to the
+provider, the types in it, or a delegate or object made from them. Keep the provider for as long as you use the delegates.
 
 ```csharp
 public sealed class CollectibleModuleBuilderProvider : IModuleBuilderProvider
@@ -138,8 +138,10 @@ var options = new ExpressionRuntimeOptions
 ## Notes
 
 - Each call to `GetModuleBuilder` may return the same or a new `ModuleBuilder` depending on the
-  implementation. The built-in providers return one module for each `ModuleKind`.
-- An application that compiles expressions in response to input keeps adding types to the default assembly. Use a
+  implementation. The built-in providers have separate modules for each `ModuleKind`, and start a new one after 100
+  uses, because .NET takes longer to create a type in a module that already has many. A provider of your own that
+  keeps thousands of types in one module gets slower in the same way.
+- An application that compiles expressions in response to input keeps adding types to the default assemblies. Use a
   `CollectibleModuleBuilderProvider` there, so that the memory can be reclaimed.
 - `ModuleKind` is passed to the provider to allow routing `Async` and `Enumerable` state machines
   to different modules if needed.

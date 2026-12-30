@@ -221,10 +221,10 @@ public class AsyncBlockExpressionRuntimeOptionsTests
         Assert.AreEqual( 42, result );
         Assert.IsNotNull( capturedSource, "SourceHandler should have been called" );
         Assert.IsTrue( capturedSource.Length > 0, "Captured source should not be empty" );
-        Assert.IsTrue( capturedSource.Contains( "__state<>" ),
-            "Captured source should contain state machine state field" );
-        Assert.IsTrue( capturedSource.Contains( "__builder<>" ),
-            "Captured source should contain state machine builder field" );
+        Assert.IsTrue( capturedSource.Contains( "New StateMachine" ),
+            "Captured source should create the state machine" );
+        Assert.IsTrue( capturedSource.Contains( ">.Start()" ),
+            "Captured source should start the state machine" );
     }
 
     [TestMethod]

@@ -52,15 +52,15 @@ internal sealed class JumpRewriter : DeepVisitor
     /// </summary>
     /// <param name="variables">The block's variables. The ones returned add any the rewrite needs.</param>
     /// <param name="expressions">The block's expressions.</param>
-    /// <param name="isLowered">Matches the expressions that cause what contains them to be lowered.</param>
+    /// <param name="lowered">Matches the expressions that cause what contains them to be lowered.</param>
     public static (ParameterExpression[] Variables, Expression[] Expressions) Rewrite(
         ParameterExpression[] variables,
         Expression[] expressions,
-        Func<Expression, bool> isLowered )
+        ExpressionMatcher lowered )
     {
         // Everything else is left alone. An extension may not survive being rebuilt.
 
-        var matcher = new ExpressionMatcher( node => node is GotoExpression || isLowered( node ) );
+        var matcher = new ExpressionMatcher( node => node is GotoExpression || lowered.IsMatch( node ) );
 
         var reducer = new Reducer( matcher.HasMatch );
         var reduced = new Expression[expressions.Length];
@@ -68,8 +68,8 @@ internal sealed class JumpRewriter : DeepVisitor
         for ( var index = 0; index < expressions.Length; index++ )
             reduced[index] = reducer.Visit( expressions[index] );
 
-        (variables, reduced) = SpanRewriter.Rewrite( variables, reduced, isLowered );
-        reduced = CellRewriter.Rewrite( reduced, isLowered );
+        (variables, reduced) = SpanRewriter.Rewrite( variables, reduced, lowered );
+        reduced = CellRewriter.Rewrite( reduced, lowered );
 
         var labels = LabelCollector.Collect( matcher.HasMatch, reduced );
         var rewriter = new JumpRewriter( matcher.HasMatch, labels );

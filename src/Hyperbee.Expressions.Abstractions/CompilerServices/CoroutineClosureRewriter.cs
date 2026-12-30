@@ -360,6 +360,7 @@ public static class CoroutineClosureRewriter
         private readonly HashSet<ParameterExpression> _candidates = [];
         private readonly Dictionary<ParameterExpression, int> _declarations = [];
         private readonly HashSet<ParameterExpression> _declaredByExtensions = [];
+        private List<Expression> _extensions;
 
         public static HashSet<ParameterExpression> Find( LambdaExpression lambda, out HashSet<ParameterExpression> redeclared )
         {
@@ -371,6 +372,20 @@ public static class CoroutineClosureRewriter
             }
 
             scanner.Visit( lambda.Body );
+
+            // Most lambdas share nothing with a block, and then it doesn't matter what else there is
+
+            if ( scanner._candidates.Count == 0 )
+            {
+                redeclared = [];
+                return scanner._candidates;
+            }
+
+            if ( scanner._extensions != null )
+            {
+                foreach ( var extension in scanner._extensions )
+                    ExtensionDeclarationScanner.Find( extension, scanner._declaredByExtensions );
+            }
 
             redeclared = [.. scanner._candidates.Where( variable =>
                 scanner._declarations.TryGetValue( variable, out var count ) && count > 1
@@ -435,7 +450,7 @@ public static class CoroutineClosureRewriter
 
             if ( node.CanReduce )
             {
-                ExtensionDeclarationScanner.Find( node, _declaredByExtensions );
+                (_extensions ??= []).Add( node );
             }
 
             return base.VisitExtension( node );
