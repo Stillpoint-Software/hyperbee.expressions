@@ -84,7 +84,6 @@ public class ForEachExpression : Expression
     private BlockExpression CreateLoop()
     {
         var enumerator = Variable( typeof( IEnumerator ), "enumerator" );
-        var disposable = Variable( typeof( IDisposable ), "disposable" );
 
         // The element is declared inside the loop, so that each pass has a variable of its own,
         // as in C#. A lambda made in one pass keeps the element of that pass.
@@ -105,16 +104,18 @@ public class ForEachExpression : Expression
 
         // IEnumerator is not disposable itself, but the enumerator behind it can be.
         // Disposing it is what runs the cleanup code of an iterator left early.
-        var dispose = Block(
-            Assign( disposable, TypeAs( enumerator, typeof( IDisposable ) ) ),
-            IfThen(
-                NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
-                Call( disposable, DisposeMethod! )
-            )
+        //
+        // A type test would be shorter, but the interpreter needs the stack that comparing takes. With less,
+        // it skips a filtered catch in the body.
+
+        var disposable = TypeAs( enumerator, typeof( IDisposable ) );
+        var dispose = IfThen(
+            NotEqual( disposable, Constant( null, typeof( IDisposable ) ) ),
+            Call( disposable, DisposeMethod! )
         );
 
         return Block(
-            [enumerator, disposable],
+            [enumerator],
             Assign( enumerator, Call( Collection, GetEnumeratorMethod ) ), // Initialize the enumerator
             TryFinally( loop, dispose )
         );
