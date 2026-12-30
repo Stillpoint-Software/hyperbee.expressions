@@ -2,7 +2,7 @@
 layout: default
 title: Comparison
 nav_order: 1.5
-description: "What System.Linq.Expressions, Hyperbee.Expressions and DotNext.Metaprogramming can express, how fast each is, and when to choose each."
+description: "What System.Linq.Expressions, Hyperbee.Expressions and DotNext.Metaprogramming can express, how fast each is, and what Hyperbee.Expressions does well."
 ---
 
 # Comparison with System.Linq.Expressions and DotNext
@@ -11,13 +11,20 @@ description: "What System.Linq.Expressions, Hyperbee.Expressions and DotNext.Met
 refuses to turn an `async` lambda into one. `Hyperbee.Expressions` and
 [DotNext.Metaprogramming](https://dotnet.github.io/dotNext/features/metaprogramming/index.html) both add to them.
 
-- **Choose `System.Linq.Expressions` alone** when the tree is synchronous and simple. It needs no package.
-- **Choose Hyperbee.Expressions** when you compose trees from nodes, need `yield`, or compile with something else than
-  `Expression.Compile()`.
-- **Choose DotNext** when you prefer to write statements in callbacks, or need `await foreach`, `await using`, `lock` or pattern
-  matching as ready-made statements.
-- **Choose C#** when the code is known at build time.
-- **Choose [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs)** when the code comes as text.
+What Hyperbee.Expressions does well:
+
+- **It has both `await` and `yield`.** Each becomes a real state machine, and works inside loops, conditions and `try` blocks.
+- **You compose trees from nodes.** `ForEach`, `Using` and `Await` nest in standard expressions, so code that already builds
+  trees can use them as they are.
+- **You choose the compiler.** The same tree runs with [four compilers](#compilers), including the interpreter.
+- **It is fast.** With FastExpressionCompiler, an async function with three completed awaits took 54 ns, and 33 ns as a C#
+  `async` method. See [Speed](#speed).
+- **Services and configuration are part of the tree**, through [`Inject`](expressions/inject.html) and
+  [`ConfigurationValue`](expressions/configuration-value.html).
+- **It runs on .NET 11 and .NET 10**, and on .NET 8 and 9 through its .NET Standard 2.1 build.
+
+To run code that comes as text, add [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs), a C#-like scripting
+language that compiles to these expressions.
 
 ---
 
@@ -125,7 +132,7 @@ For the Hyperbee Expression Compiler, see [its benchmarks](https://stillpoint-so
 
 ## Limits of Hyperbee.Expressions
 
-- A state machine is a type that is generated at runtime, so `BlockAsync` and `BlockEnumerable` don't suit Native AOT.
+- Native AOT is not supported yet for `BlockAsync` and `BlockEnumerable`.
 - There is no `IAsyncEnumerable<T>` block, and `Using` takes only an `IDisposable`.
 - A `Span<T>` or another `ref struct` can't keep its value across an `Await` or a `YieldReturn`, as in C#. Using it up to
   that point works, as in `await F(span[0])`.
