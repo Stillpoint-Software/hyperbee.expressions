@@ -67,7 +67,13 @@ public class ForExpression : Expression
 
     public override bool CanReduce => true;
 
-    public override Expression Reduce()
+    private Expression _reduced;
+
+    // Kept, because a block is scanned several times, and each scan reduces the loop again
+
+    public override Expression Reduce() => _reduced ??= CreateLoop();
+
+    private BlockExpression CreateLoop()
     {
         // The continue label sits after the body and before the iteration, as in C#:
         // `continue` runs the iteration step, then the test. A loop-level continue

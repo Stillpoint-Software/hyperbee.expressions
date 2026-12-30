@@ -23,9 +23,9 @@ internal sealed class VariableRewriter : DeepVisitor, ITracksDeclarations
 
     private readonly Dictionary<ParameterExpression, ParameterExpression> _replacements = [];
 
-    private VariableRewriter( HashSet<ParameterExpression> declared, Func<Expression, bool> isLowered, Func<ParameterExpression, bool> isEnclosing )
+    private VariableRewriter( HashSet<ParameterExpression> declared, ExpressionMatcher lowered, Func<ParameterExpression, bool> isEnclosing )
     {
-        _matcher = new ExpressionMatcher( isLowered );
+        _matcher = lowered;
         _declared = declared;
         _isEnclosing = isEnclosing;
     }
@@ -35,12 +35,12 @@ internal sealed class VariableRewriter : DeepVisitor, ITracksDeclarations
     /// </summary>
     /// <param name="variables">The block's variables.</param>
     /// <param name="expressions">The block's expressions.</param>
-    /// <param name="isLowered">Matches the expressions that cause what contains them to be lowered.</param>
+    /// <param name="lowered">Matches the expressions that cause what contains them to be lowered.</param>
     /// <param name="isEnclosing">Tells if a variable belongs to a coroutine around the block.</param>
     public static Expression[] Rewrite(
         ParameterExpression[] variables,
         Expression[] expressions,
-        Func<Expression, bool> isLowered,
+        ExpressionMatcher lowered,
         Func<ParameterExpression, bool> isEnclosing )
     {
         // A variable that the block uses from around it counts as declared, so that a declaration
@@ -49,7 +49,7 @@ internal sealed class VariableRewriter : DeepVisitor, ITracksDeclarations
         var declared = FreeVariableScanner.Find( variables, expressions, out _ );
         declared.UnionWith( variables );
 
-        return Array.ConvertAll( expressions, new VariableRewriter( declared, isLowered, isEnclosing ).Visit );
+        return Array.ConvertAll( expressions, new VariableRewriter( declared, lowered, isEnclosing ).Visit );
     }
 
     public override Expression Visit( Expression node )

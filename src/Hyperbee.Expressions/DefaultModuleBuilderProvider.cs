@@ -1,5 +1,5 @@
-using System.Reflection;
 using System.Reflection.Emit;
+using Hyperbee.Expressions.CompilerServices;
 
 namespace Hyperbee.Expressions;
 
@@ -10,26 +10,19 @@ public sealed class DefaultModuleBuilderProvider : IModuleBuilderProvider
 {
     public static readonly DefaultModuleBuilderProvider Instance = new();
     
-    private static readonly Lazy<ModuleBuilder> AsyncModuleBuilder = new( () =>
-        CreateModuleBuilder( "RuntimeStateMachineAssembly", "RuntimeStateMachineModule" ) );
+    private static readonly StateMachineModule AsyncModule =
+        new( "RuntimeStateMachineAssembly", "RuntimeStateMachineModule", AssemblyBuilderAccess.Run );
 
-    private static readonly Lazy<ModuleBuilder> EnumerableModuleBuilder = new( () =>
-        CreateModuleBuilder( "RuntimeYieldStateMachineAssembly", "RuntimeYieldStateMachineModule" ) );
+    private static readonly StateMachineModule EnumerableModule =
+        new( "RuntimeYieldStateMachineAssembly", "RuntimeYieldStateMachineModule", AssemblyBuilderAccess.Run );
 
     public ModuleBuilder GetModuleBuilder( ModuleKind kind )
     {
         return kind switch
         {
-            ModuleKind.Async => AsyncModuleBuilder.Value,
-            ModuleKind.Enumerable => EnumerableModuleBuilder.Value,
+            ModuleKind.Async => AsyncModule.Get(),
+            ModuleKind.Enumerable => EnumerableModule.Get(),
             _ => throw new ArgumentOutOfRangeException( nameof( kind ), kind, "Unknown module kind" )
         };
-    }
-
-    private static ModuleBuilder CreateModuleBuilder( string assemblyName, string moduleName )
-    {
-        var name = new AssemblyName( assemblyName );
-        var assemblyBuilder = AssemblyBuilder.DefineDynamicAssembly( name, AssemblyBuilderAccess.Run );
-        return assemblyBuilder.DefineDynamicModule( moduleName );
     }
 }

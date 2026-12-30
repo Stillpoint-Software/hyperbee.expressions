@@ -1,5 +1,9 @@
-﻿using System.Linq.Expressions;
+﻿using System.Collections.Concurrent;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using static System.Linq.Expressions.Expression;
+using Machine = Hyperbee.Expressions.CompilerServices.AsyncStateMachineBase<object>;
 
 namespace Hyperbee.Expressions.CompilerServices.Transitions;
 
@@ -48,59 +52,19 @@ internal class AwaitTransition : Transition
                 ? Call( getAwaiterMethod, target, Constant( ConfigureAwait ) )
                 : Call( Constant( AwaitBinder ), getAwaiterMethod, target, Constant( ConfigureAwait ) );
 
-            // Get AwaitUnsafeOnCompleted( ref awaiter, ref state-machine ).
-            //
-            // A body emitted into the machine's own method is written while that type is
-            // still under construction, and a generic method cannot be bound over an open
-            // type. That case takes the overload where the machine is the interface.
+            var getAwaiter = Assign( AwaiterVariable, getAwaiterCall );
 
-            var openStateMachineType = source.StateMachine.Type is System.Reflection.Emit.TypeBuilder;
-
-            var awaitUnsafeOnCompleted = AwaitUnsafeOnCompletedDefinition(
-                    source.BuilderField.Type,
-                    openStateMachineType ? 1 : 2 )
-                .MakeGenericMethod( openStateMachineType
-                    ? [AwaiterVariable.Type]
-                    : [AwaiterVariable.Type, source.StateMachine.Type] );
-
-            // A type that is being saved to a file can't list its interfaces until it is
-            // finished, so the tree reaches the interface through object.
-
-            Expression stateMachine = CoroutineBuilderContext.Current is ICoroutineModuleProvider
-                ? Convert( Convert( source.StateMachine, typeof( object ) ), typeof( System.Runtime.CompilerServices.IAsyncStateMachine ) )
-                : source.StateMachine;
-
-            // The awaiter is passed by reference from a local, as C# does. The machine can resume on
-            // another thread and store its next awaiter before this call returns, and the interpreter
-            // then writes the argument back to where it came from.
-
-            var registered = Variable( AwaiterVariable.Type, "registered" );
+            // The resume label is directly in the body, not in a block of its own. A compiler then
+            // knows at once that the jumps to it are valid, and need not walk the body to check them.
 
             var body = new List<Expression>
             {
 #if FAST_COMPILER
-                Assign( target, Target ),
+                Block( [target], Assign( target, Target ), getAwaiter ),
+#else
+                getAwaiter,
 #endif
-                Assign(
-                    AwaiterVariable,
-                    getAwaiterCall
-                ),
-                IfThen(
-                    IsFalse( Property( AwaiterVariable, "IsCompleted" ) ),
-                    Block(
-                        [registered],
-                        Assign( source.StateField, Constant( StateId ) ),
-                        Assign( registered, AwaiterVariable ),
-                        Call(
-                            source.BuilderField,
-                            awaitUnsafeOnCompleted,
-                            registered,
-                            stateMachine
-                        ),
-                        Return( source.ExitLabel )
-                    )
-                ),
-
+                IfThen( Suspend(), Return( source.ExitLabel ) ),
                 Label( ResumeLabel )
             };
 
@@ -130,46 +94,48 @@ internal class AwaitTransition : Transition
                 body.Add( GotoOrFallThrough( context.StateNode.StateOrder, TargetNode ) );
             }
 
-#if FAST_COMPILER
-            return [
-                Block(
-                    [target],
-                    body
-                )
-            ];
-#else
             return body;
-#endif
+        }
+
+        // Whether the machine has to wait. If so, the awaiter continues it at this state.
+
+        Expression Suspend()
+        {
+            var machine = stateMachineInfo.StateMachine;
+            var (method, checksCompleted) = SuspendMethod( machine.Type.BaseType, AwaiterVariable.Type );
+            var suspend = Call( machine, method, AwaiterVariable, Constant( StateId ) );
+
+            return checksCompleted
+                ? suspend
+                : AndAlso( IsFalse( Property( AwaiterVariable, "IsCompleted" ) ), Block( suspend, Constant( true ) ) );
         }
     }
 
-    // Cached because this runs once per await, and the lookup walks every method on the
-    // builder type to find one of two overloads that never change.
+    // Cached because this runs once per await. The awaiters of tasks have a method that also checks if
+    // they have completed, which saves the body a call.
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type, int), System.Reflection.MethodInfo> AwaitUnsafeOnCompletedCache = new();
+    private static readonly ConcurrentDictionary<(Type Machine, Type Awaiter), (MethodInfo Method, bool ChecksCompleted)> SuspendMethods = new();
 
-    private static System.Reflection.MethodInfo AwaitUnsafeOnCompletedDefinition( Type builderType, int genericArgumentCount )
-    {
-        return AwaitUnsafeOnCompletedCache.GetOrAdd( (builderType, genericArgumentCount), static key =>
+    private static (MethodInfo Method, bool ChecksCompleted) SuspendMethod( Type machineType, Type awaiterType ) =>
+        SuspendMethods.GetOrAdd( (machineType, awaiterType), static key =>
         {
-            var methods = key.Item1.GetMethods();
+            var definition = key.Awaiter.IsGenericType ? key.Awaiter.GetGenericTypeDefinition() : key.Awaiter;
 
-            for ( var index = 0; index < methods.Length; index++ )
-            {
-                var method = methods[index];
+            var name =
+                definition == typeof( ConfiguredTaskAwaitable.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTask ) :
+                definition == typeof( ConfiguredTaskAwaitable<>.ConfiguredTaskAwaiter ) ? nameof( Machine.TrySuspendTaskResult ) :
+                definition == typeof( ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTask ) :
+                definition == typeof( ConfiguredValueTaskAwaitable<>.ConfiguredValueTaskAwaiter ) ? nameof( Machine.TrySuspendValueTaskResult ) :
+                nameof( Machine.Suspend );
 
-                if ( method.Name == "AwaitUnsafeOnCompleted"
-                    && method.IsGenericMethodDefinition
-                    && method.GetGenericArguments().Length == key.Item2 )
-                {
-                    return method;
-                }
-            }
+            var method = key.Machine.GetMethod( name )!;
+            var isCustom = name == nameof( Machine.Suspend );
 
-            throw new InvalidOperationException(
-                $"{key.Item1} has no AwaitUnsafeOnCompleted with {key.Item2} generic arguments." );
+            if ( method.IsGenericMethodDefinition )
+                method = method.MakeGenericMethod( isCustom ? key.Awaiter : key.Awaiter.GetGenericArguments()[0] );
+
+            return (method, !isCustom);
         } );
-    }
 
     internal override void Optimize( HashSet<LabelTarget> references )
     {

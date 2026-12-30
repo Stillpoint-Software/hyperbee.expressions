@@ -55,7 +55,13 @@ public class WhileExpression : Expression
 
     public override bool CanReduce => true;
 
-    public override Expression Reduce()
+    private Expression _reduced;
+
+    // Kept, because a block is scanned several times, and each scan reduces the loop again
+
+    public override Expression Reduce() => _reduced ??= CreateLoop();
+
+    private LoopExpression CreateLoop()
     {
         return
             Loop(

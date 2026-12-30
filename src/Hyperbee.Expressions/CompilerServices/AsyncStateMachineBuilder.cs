@@ -23,14 +23,24 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
     {
         // special names to prevent collisions with user identifiers
 
-        public const string Builder = "__builder<>";
         public const string Constants = "__constants<>";
         public const string FinalResult = "__final<>";
         public const string MoveNextDelegate = "__moveNextDelegate<>";
-        public const string State = "__state<>";
     }
 
-    protected override Type MachineBaseType => typeof( object );
+    private static readonly Type BaseType = typeof( AsyncStateMachineBase<TResult> );
+
+    // Looked up once per result type, because every block needs them
+
+    private static class Members
+    {
+        public static readonly FieldInfo State = BaseType.GetField( nameof( AsyncStateMachineBase<TResult>.__state ) )!;
+        public static readonly MethodInfo Start = BaseType.GetMethod( nameof( AsyncStateMachineBase<TResult>.Start ) )!;
+        public static readonly MethodInfo Complete = BaseType.GetMethod( nameof( AsyncStateMachineBase<TResult>.Complete ) )!;
+        public static readonly MethodInfo Fail = BaseType.GetMethod( nameof( AsyncStateMachineBase<TResult>.Fail ) )!;
+    }
+
+    protected override Type MachineBaseType => BaseType;
 
     public AsyncStateMachineBuilder( ModuleBuilder moduleBuilder, string typeName, ExpressionRuntimeOptions options )
         : base( moduleBuilder, typeName )
@@ -46,7 +56,7 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
     }
 
     /// <summary>
-    /// Creates the machine, primes its builder box, starts it, and yields its task.
+    /// Creates the machine, starts it, and yields its task.
     /// </summary>
     protected override Expression BuildStartExpression(
         int id,
@@ -58,28 +68,13 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
         //
         // var stateMachine = new StateMachine();
         //
-        // stateMachine.__builder<> = new AsyncTaskMethodBuilderBox<TResult>();
-        // stateMachine.__state<> = -1;
         // stateMachine.<extern_fields> = <extern_fields>;
         //
-        // stateMachine.__builder<>.Start( ref stateMachine );
-        //
-        // return stateMachine.__builder<>.Task;
-
-        var builderField = stateMachineType.GetField( FieldName.Builder )!;
+        // return stateMachine.Start();
 
         var stateMachineVariable = Variable( stateMachineType, $"stateMachine<{id}>" );
 
-        var bodyExpression = new List<Expression>
-        {
-            Assign( stateMachineVariable, New( stateMachineType ) ),
-            Assign(
-                Field( stateMachineVariable, builderField ),
-                New( builderField.FieldType.GetConstructor( Type.EmptyTypes )! ) ),
-            Assign(
-                Field( stateMachineVariable, stateMachineType.GetField( FieldName.State )! ),
-                Constant( -1 ) )
-        };
+        var bodyExpression = new List<Expression> { Assign( stateMachineVariable, New( stateMachineType ) ) };
 
         for ( var index = 0; index < assignments.Count; index++ )
             bodyExpression.Add( assignments[index]( stateMachineVariable, stateMachineType ) );
@@ -90,17 +85,7 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
             bodyExpression.AddRange( context.ExternVariables.AssignFields( stateMachineVariable, stateMachineType ) );
         }
 
-        bodyExpression.Add( Call(
-            Field( stateMachineVariable, builderField ),
-            stateMachineType is TypeBuilder
-                ? builderField.FieldType.GetMethod( "Start", [typeof( IAsyncStateMachine )] )!
-                : Array.Find( builderField.FieldType.GetMethods(), method => method.Name == "Start" && method.IsGenericMethod )!
-                    .MakeGenericMethod( stateMachineType ),
-            stateMachineVariable ) );
-
-        bodyExpression.Add( Property(
-            Field( stateMachineVariable, builderField ),
-            builderField.FieldType.GetProperty( "Task" )! ) );
+        bodyExpression.Add( Call( stateMachineVariable, Members.Start ) );
 
         return Block( [stateMachineVariable], bodyExpression );
     }
@@ -109,37 +94,22 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
     {
         // Conceptually:
         //
-        // class StateMachine : IAsyncStateMachine
+        // class StateMachine : AsyncStateMachineBase<TResult>
         // {
         //     public object[] __constants<>;
-        //     void IAsyncStateMachine.MoveNext() { ... }
+        //     public override void MoveNext() { ... }
         // }
         //
         // The body is emitted before CreateType(), so it is written against the open type
         // and reaches its own fields through the builders.
 
-        var typeBuilder = ModuleBuilder.DefineType(
-            TypeName,
-            TypeAttributes.Public | TypeAttributes.Class,
-            typeof( object ),
-            [typeof( IAsyncStateMachine )] );
-
-        typeBuilder.AddInterfaceImplementation( typeof( IAsyncStateMachine ) );
-
-        var stateFieldBuilder = typeBuilder.DefineField( FieldName.State, typeof( int ), FieldAttributes.Public );
-
-        var builderFieldBuilder = typeBuilder.DefineField(
-            FieldName.Builder,
-            typeof( AsyncTaskMethodBuilderBox<> ).MakeGenericType( typeof( TResult ) ),
-            FieldAttributes.Public );
+        var typeBuilder = ModuleBuilder.DefineType( TypeName, TypeAttributes.Public, BaseType );
 
         var constantsFieldBuilder = typeBuilder.DefineField( FieldName.Constants, typeof( object[] ), FieldAttributes.Public );
 
         var hoisted = HoistedVariables.DefineFields(
             typeBuilder,
             context.LoweringInfo.ScopedVariables,
-            FieldName.State,
-            FieldName.Builder,
             FieldName.Constants
         );
 
@@ -148,13 +118,7 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
         var finalResultFieldBuilder = hoisted.Values.FirstOrDefault( field => field.Name == FieldName.FinalResult );
 
-        var moveNextMethod = typeBuilder.DefineMethod(
-            "IAsyncStateMachine.MoveNext",
-            MethodAttributes.Private | MethodAttributes.Final | MethodAttributes.NewSlot | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            typeof( void ),
-            Type.EmptyTypes );
-
-        ImplementSetStateMachine( typeBuilder, builderFieldBuilder );
+        var moveNextMethod = DefineMoveNext( typeBuilder );
 
         // The body's first parameter is the instance, so it maps to IL arg 0.
 
@@ -162,17 +126,12 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
         var body = CreateMoveNextBodyExpression(
             context,
-            typeBuilder,
             stateMachine,
-            Field( stateMachine, stateFieldBuilder ),
-            Field( stateMachine, builderFieldBuilder ),
             Field( stateMachine, finalResultFieldBuilder! ) );
 
         RequireClosedBody( stateMachine, body );
 
         var constants = methodBuilder.Emit( [stateMachine], body, typeof( void ), moveNextMethod, constantsFieldBuilder );
-
-        typeBuilder.DefineMethodOverride( moveNextMethod, typeof( IAsyncStateMachine ).GetMethod( "MoveNext" )! );
 
         assignments = [];
 
@@ -191,13 +150,9 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
         //
         // var stateMachine = new StateMachine();
         //
-        // stateMachine.__builder<> = new AsyncTaskMethodBuilderBox<TResult>();
-        // stateMachine.__state<> = -1;
-        //
         // stateMachine.__moveNextDelegate<> = (StateMachine sm) => { ... }
-        // stateMachine.__builder<>.Start<StateMachineType>( ref stateMachine );
         //
-        // return stateMachine.__builder<>.Task;
+        // return stateMachine.Start();
 
         var stateMachineType = CreateStateMachineType( context, out var fields );
         var delegateType = typeof( MoveNextDelegate<> ).MakeGenericType( stateMachineType );
@@ -228,13 +183,7 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
     private Type CreateStateMachineType( StateMachineContext context, out FieldInfo[] fields )
     {
-        var typeBuilder = ModuleBuilder.DefineType(
-            TypeName,
-            TypeAttributes.Public | TypeAttributes.Class,
-            typeof( object ),
-            [typeof( IAsyncStateMachine )] );
-
-        typeBuilder.AddInterfaceImplementation( typeof( IAsyncStateMachine ) );
+        var typeBuilder = ModuleBuilder.DefineType( TypeName, TypeAttributes.Public, BaseType );
 
         // Define: fields
 
@@ -245,26 +194,12 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
             moveNextDelegateType,
             FieldAttributes.Public );
 
-        typeBuilder.DefineField(
-            FieldName.State,
-            typeof( int ),
-            FieldAttributes.Public
-        );
-
-        var builderField = typeBuilder.DefineField(
-            FieldName.Builder,
-            typeof( AsyncTaskMethodBuilderBox<> ).MakeGenericType( typeof( TResult ) ),
-            FieldAttributes.Public
-        );
-
         // local variables in the current scope for this state-machine
 
         var fieldNames = HoistedVariables.DefineFields(
             typeBuilder,
             context.LoweringInfo.ScopedVariables,
-            FieldName.MoveNextDelegate,
-            FieldName.State,
-            FieldName.Builder
+            FieldName.MoveNextDelegate
         );
 
         // variables the body reads from the enclosing scope travel by field, so the body
@@ -275,7 +210,6 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
         // Define: methods
 
         ImplementMoveNext( typeBuilder, moveNextDelegateField, moveNextDelegateType );
-        ImplementSetStateMachine( typeBuilder, builderField );
 
         // Close the type builder
         var stateMachineType = typeBuilder.CreateType();
@@ -289,57 +223,22 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
     // --- Implementation methods ---
 
-    private static void ImplementSetStateMachine( TypeBuilder typeBuilder, FieldBuilder builderFieldInfo )
-    {
-        // Define the IAsyncStateMachine.SetStateMachine method
-        //
-        // private void IAsyncStateMachine.SetStateMachine( IAsyncStateMachine stateMachine )
-        // {
-        //    __builder<>.SetStateMachine( stateMachine );
-        // }
+    // Overrides the one of the base type, which has the same name and signature
 
-        var setStateMachineMethod = typeBuilder.DefineMethod(
-            "IAsyncStateMachine.SetStateMachine",
-            MethodAttributes.Private | MethodAttributes.Final | MethodAttributes.NewSlot | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            typeof( void ),
-            [typeof( IAsyncStateMachine )]
-        );
-
-        var ilGenerator = setStateMachineMethod.GetILGenerator();
-
-        ilGenerator.Emit( OpCodes.Ldarg_0 );
-        ilGenerator.Emit( OpCodes.Ldflda, builderFieldInfo );
-        ilGenerator.Emit( OpCodes.Ldarg_1 );
-
-        var setStateMachineOnBuilder = builderFieldInfo
-            .FieldType
-            .GetMethod( "SetStateMachine", [typeof( IAsyncStateMachine )]
-        );
-
-        ilGenerator.Emit( OpCodes.Callvirt, setStateMachineOnBuilder! );
-        ilGenerator.Emit( OpCodes.Ret );
-
-        typeBuilder.DefineMethodOverride( setStateMachineMethod,
-            typeof( IAsyncStateMachine ).GetMethod( "SetStateMachine" )! );
-    }
+    private static MethodBuilder DefineMoveNext( TypeBuilder typeBuilder ) => typeBuilder.DefineMethod(
+        nameof( AsyncStateMachineBase<TResult>.MoveNext ),
+        MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig,
+        typeof( void ),
+        Type.EmptyTypes );
 
     private static void ImplementMoveNext( TypeBuilder typeBuilder, FieldBuilder moveNextDelegateField, Type moveNextDelegateType )
     {
-        // Define the IAsyncStateMachine.MoveNext method
-        //
-        // private void IAsyncStateMachine.MoveNext()
+        // public override void MoveNext()
         // {
-        //    __moveNextDelegate<>( ref this );
+        //    __moveNextDelegate<>( this );
         // }
 
-        var moveNextMethod = typeBuilder.DefineMethod(
-            "IAsyncStateMachine.MoveNext",
-            MethodAttributes.Private | MethodAttributes.Final | MethodAttributes.NewSlot | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            typeof( void ),
-            Type.EmptyTypes
-        );
-
-        var ilGenerator = moveNextMethod.GetILGenerator();
+        var ilGenerator = DefineMoveNext( typeBuilder ).GetILGenerator();
 
         ilGenerator.Emit( OpCodes.Ldarg_0 );
         ilGenerator.Emit( OpCodes.Ldfld, moveNextDelegateField );
@@ -350,8 +249,6 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
         ilGenerator.Emit( OpCodes.Callvirt, invokeMethod );
         ilGenerator.Emit( OpCodes.Ret );
-
-        typeBuilder.DefineMethodOverride( moveNextMethod, typeof( IAsyncStateMachine ).GetMethod( "MoveNext" )! );
     }
 
     private static LambdaExpression CreateMoveNextBody(
@@ -366,11 +263,9 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
         var stateMachine = Parameter( stateMachineType, $"sm<{id}>" );
 
-        var stateField = Field( stateMachine, Array.Find( fields, f => f.Name == FieldName.State )! );
-        var builderField = Field( stateMachine, Array.Find( fields, f => f.Name == FieldName.Builder )! );
         var finalResultField = Field( stateMachine, Array.Find( fields, f => f.Name == FieldName.FinalResult )! );
 
-        var body = CreateMoveNextBodyExpression( context, stateMachineType, stateMachine, stateField, builderField, finalResultField );
+        var body = CreateMoveNextBodyExpression( context, stateMachine, finalResultField );
 
         return lambdaType != null
             ? Lambda( lambdaType, body, stateMachine )
@@ -379,19 +274,19 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
 
     private static Expression CreateMoveNextBodyExpression(
         StateMachineContext context,
-        Type stateMachineType,
         ParameterExpression stateMachine,
-        MemberExpression stateField,
-        MemberExpression builderField,
         MemberExpression finalResultField )
     {
+        // The body reads the state once, and then changes only its own copy
+
+        var state = Variable( typeof( int ), "state" );
+
         var exitLabel = Label( "ST_EXIT" );
 
         context.StateMachineInfo = new AsyncStateMachineInfo(
             stateMachine,
             exitLabel,
-            stateField,
-            builderField,
+            state,
             finalResultField
         );
 
@@ -401,29 +296,15 @@ internal class AsyncStateMachineBuilder<TResult> : CoroutineStateMachineBuilder<
             TryCatch(
                 Block(
                     typeof( void ),
-                    context.LoweringInfo.Locals,
-                    CreateBody(
-                        context,
-                        Assign( stateField, Constant( -2 ) ),
-                        Call(
-                            builderField,
-                            nameof( AsyncTaskMethodBuilderBox<TResult>.SetResult ),
-                            null,
-                            finalResultField
-                        )
-                    )
+                    [state, .. context.LoweringInfo.Locals],
+                    [
+                        Assign( state, Field( stateMachine, Members.State ) ),
+                        .. CreateBody( context, Call( stateMachine, Members.Complete, finalResultField ) )
+                    ]
                 ),
                 Catch(
                     exceptionParam,
-                    Block(
-                        Assign( stateField, Constant( -2 ) ),
-                        Call(
-                            builderField,
-                            nameof( AsyncTaskMethodBuilderBox<TResult>.SetException ),
-                            null,
-                            exceptionParam
-                        )
-                    )
+                    Call( stateMachine, Members.Fail, exceptionParam )
                 )
             ),
             Label( exitLabel )

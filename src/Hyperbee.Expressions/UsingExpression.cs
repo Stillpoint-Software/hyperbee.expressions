@@ -24,7 +24,13 @@ public class UsingExpression : Expression
 
     public override bool CanReduce => true;
 
-    public override Expression Reduce()
+    private Expression _reduced;
+
+    // Kept, because a block is scanned several times, and each scan reduces the expression again
+
+    public override Expression Reduce() => _reduced ??= CreateBlock();
+
+    private BlockExpression CreateBlock()
     {
         var disposableVariable = DisposeVariable ?? Variable( Disposable.Type );
         var disposableAssignment = Assign( disposableVariable, Disposable );

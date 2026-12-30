@@ -28,21 +28,20 @@ internal sealed class StateMachineContext
 internal record StateMachineInfo(
     ParameterExpression StateMachine,
     LabelTarget ExitLabel,
-    MemberExpression StateField
+    Expression StateField
 );
 
 internal record AsyncStateMachineInfo(
     ParameterExpression StateMachine,
     LabelTarget ExitLabel,
-    MemberExpression StateField,
-    MemberExpression BuilderField,
+    Expression StateField,
     MemberExpression FinalResultField
 ) : StateMachineInfo( StateMachine, ExitLabel, StateField );
 
 internal record EnumerableStateMachineInfo(
     ParameterExpression StateMachine,
     LabelTarget ExitLabel,
-    MemberExpression StateField,
+    Expression StateField,
     MemberExpression CurrentField,
     ParameterExpression Success,
     MemberExpression DisposingField

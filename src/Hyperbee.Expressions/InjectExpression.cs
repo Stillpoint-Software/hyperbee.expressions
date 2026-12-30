@@ -34,6 +34,12 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
     public Expression DefaultValue { get; init; }
     public override bool CanReduce => true;
 
+    // Kept, because a block is scanned several times, and each scan reduces the expression again
+
+    private Reduced _reduced;
+
+    private sealed record Reduced( IServiceProvider ServiceProvider, Expression Expression );
+
     private MethodInfo GetServiceMethodInfo => typeof( ServiceProviderServiceExtensions )
         .GetMethod( "GetService", [typeof( IServiceProvider )] )!
         .MakeGenericMethod( _type );
@@ -49,9 +55,22 @@ public class InjectExpression : Expression, IDependencyInjectionExpression
             throw new InvalidOperationException( "Service provider is not available." );
         }
 
+        // Each compilation can set another provider
+
+        var serviceProvider = _serviceProvider;
+        var reduced = _reduced;
+
+        if ( reduced == null || !ReferenceEquals( reduced.ServiceProvider, serviceProvider ) )
+            _reduced = reduced = new Reduced( serviceProvider, Create( serviceProvider ) );
+
+        return reduced.Expression;
+    }
+
+    private BlockExpression Create( IServiceProvider serviceProvider )
+    {
         // Not of its own class, which is not public when the provider is that of a scope
 
-        var provider = Constant( _serviceProvider, typeof( IServiceProvider ) );
+        var provider = Constant( serviceProvider, typeof( IServiceProvider ) );
 
         // A struct is compared before it is unboxed, because it has no null to show that it is missing
 
