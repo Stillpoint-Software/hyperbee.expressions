@@ -7,9 +7,9 @@
 - Use: `Lambda<Func<Task<int>>>( BlockAsync( Await( task ) ) ).Compile()`, where `task` is an expression of type `Task<int>`
 - Use it when an expression tree has to await, has to produce a lazy sequence, or needs foreach and using.
 - The trees run with Expression.Compile(), its interpreter, FastExpressionCompiler and Hyperbee.Expressions.Compiler, which runs async and enumerable blocks fastest when they don't suspend.
-- Prefer plain C# when the code is known at build time, and Hyperbee.XS to run code from text.
-- Prefer DotNext.Metaprogramming to write an async lambda as statements in callbacks. It has no yield.
-- Not for Native AOT: a state machine is a type that is generated at runtime.
+- It has both await and yield, and both work inside loops, conditions and try blocks.
+- To run code from text, add Hyperbee.XS, a C#-like scripting language that compiles to these expressions.
+- Native AOT is not supported yet for BlockAsync and BlockEnumerable.
 
 ## Writing trees
 

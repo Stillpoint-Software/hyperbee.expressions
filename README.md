@@ -29,6 +29,8 @@ var length = await getLength( new HttpClient(), "https://example.com" );
 
 Targets `net11.0`, `net10.0` and `netstandard2.1`. A project on .NET 8 or 9 uses the `netstandard2.1` build. MIT licensed.
 
+Native AOT is not supported yet for `BlockAsync` and `BlockEnumerable`.
+
 [Documentation](https://stillpoint-software.github.io/hyperbee.expressions/) ·
 [Expression types](https://stillpoint-software.github.io/hyperbee.expressions/expressions/expressions.html) ·
 [Comparison](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html)
@@ -45,15 +47,16 @@ Targets `net11.0`, `net10.0` and `netstandard2.1`. A project on .NET 8 or 9 uses
   [FastExpressionCompiler](https://github.com/dadhi/FastExpressionCompiler) and the
   [Hyperbee Expression Compiler](https://github.com/Stillpoint-Software/hyperbee.expressions.compiler).
 
-**Use something else when:**
+**What you get:**
 
-- **The code is known when you build.** Write C#.
-- **You want to run code from text.** [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs) is a C#-like scripting language that compiles
-  to these expressions.
-- **The tree is synchronous and simple.** `System.Linq.Expressions` has `Loop` and `TryFinally`, and needs no package.
-- **You prefer to write statements in callbacks.** [DotNext.Metaprogramming](https://dotnet.github.io/dotNext/features/metaprogramming/index.html)
-  builds async lambdas that way. See the [comparison](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html).
-- **You target Native AOT.** A state machine is a type that is generated at runtime, and Native AOT doesn't allow that.
+- **Trees that read like the C# they stand for.** `ForEach`, `Using`, `Await` and `YieldReturn` are nodes, and they nest in each other and in
+  standard expressions.
+- **`await` and `yield` in one library.** Both work inside loops, conditions and `try` blocks.
+- **Speed close to C#.** An async function with three completed awaits took 54 ns with FastExpressionCompiler, and 33 ns as a C# `async` method.
+  See the [comparison](https://stillpoint-software.github.io/hyperbee.expressions/comparison.html).
+- **Services and configuration in the tree.** `Inject<T>()` and `ConfigurationValue<T>( key )` get their values from the provider you compile with.
+- **A path from text to delegate.** [Hyperbee.XS](https://github.com/Stillpoint-Software/hyperbee.xs) is a C#-like scripting language that compiles to
+  these expressions.
 
 ## What it adds
 
