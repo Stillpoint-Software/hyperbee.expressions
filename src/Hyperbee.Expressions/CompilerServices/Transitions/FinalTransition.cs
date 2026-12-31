@@ -21,6 +21,15 @@ internal class FinalTransition : Transition
             return;
         }
 
+        // A block without a result completes with null. The value that this state was given is
+        // that of an earlier statement, such as an await, and not a result of the block.
+
+        if ( variable.Type == typeof( IVoidResult ) )
+        {
+            expressions.Add( Assign( variable, Constant( null, typeof( IVoidResult ) ) ) );
+            return;
+        }
+
         if ( expressions.Count <= 1 || expressions[^1].Type == typeof( void ) )
         {
             value ??= Constant( null, typeof( IVoidResult ) );
